@@ -943,14 +943,21 @@ function requestSpritePilotAtlas(atlasKey, isBase = false) {
   return false;
 }
 
+let spriteRefreshScheduled = false;
 function finalizeSpritePilot() {
   const pilot = window.SPRITE_PILOT;
-  const baseReady = pilot.basePending === 0;
-  pilot.enabled = baseReady && Object.values(pilot.atlases).some(a => a.loaded);
-  if (pilot.enabled) window.dispatchEvent(new Event('ats-sprites-ready'));
-  if (pilot.enabled && typeof renderAll === 'function') {
-    try { renderAll(); } catch (e) { /* fallback sigue funcionando */ }
-  }
+  pilot.enabled = pilot.basePending === 0 && Object.values(pilot.atlases).some(atlas => atlas.loaded);
+  if (!pilot.enabled || spriteRefreshScheduled) return;
+
+  spriteRefreshScheduled = true;
+  requestAnimationFrame(() => {
+    spriteRefreshScheduled = false;
+    window.dispatchEvent(new Event('ats-sprites-ready'));
+    if (typeof renderEntitiesDOM === 'function') {
+      renderEntitiesDOM();
+      renderContextoVP();
+    }
+  });
 }
 
 function spritePilotAtlasLoaded(atlasKey) {
@@ -1219,9 +1226,16 @@ function spritePilotFrameCellRect(atlasKey, frameIndex) {
   };
 }
 
+const spriteFrameViews = new WeakMap();
 function spritePilotSetFrame(el, atlasKey, frameIndex) {
-  const svg = el.querySelector('.crew-sprite-svg') || el.querySelector('.veh-sprite-svg');
-  if (!svg) return;
+  let view = spriteFrameViews.get(el);
+  if (!view) {
+    view = { svg: el.querySelector('.crew-sprite-svg, .veh-sprite-svg'), frameIndex: null };
+    spriteFrameViews.set(el, view);
+  }
+  if (!view.svg || frameIndex === view.frameIndex) return;
+  view.frameIndex = frameIndex;
+  const { svg } = view;
   const rect = spritePilotFrameCellRect(atlasKey, frameIndex);
   const vb = `${rect.x} ${rect.y} ${rect.w} ${rect.h}`;
   if (svg.getAttribute('viewBox') !== vb) svg.setAttribute('viewBox', vb);

@@ -388,6 +388,7 @@ function renderWorkSpans() {
 }
 
 function renderEntitiesDOM() {
+  asignarSeguidoresDeGrupo();
   const layer = document.getElementById("dynamic-entities-layer");
   const badgesLayer = document.getElementById("multicrew-badges-layer");
   layer.innerHTML = "";
@@ -841,6 +842,10 @@ function renderCatenarySectorGrid() {
 function renderCatenaryLayer() {
   const layer = document.getElementById('catenary-layer');
   if (!layer) return;
+  const { deenergizedZones, interactiveMode } = appState.catenary;
+  const estado = JSON.stringify([deenergizedZones, interactiveMode]);
+  if (layer.dataset.estadoCatenaria === estado) return;
+  layer.dataset.estadoCatenaria = estado;
   layer.innerHTML = '';
   
   ZONAS_CATENARIA.forEach(zone => {

@@ -528,25 +528,6 @@
   100% { transform: scale(1); opacity: 1; }
 }
 
-@keyframes lightningSurge {
-  0% { stroke-dashoffset: 0; }
-  100% { stroke-dashoffset: -180px; }
-}
-
-@keyframes lightningCrackle {
-  0%   { opacity: 0.95; stroke-width: 0.65px; }
-  25%  { opacity: 0.55; stroke-width: 0.5px; }
-  50%  { opacity: 1.00; stroke-width: 0.85px; filter: drop-shadow(0 0 3px #67e8f9); }
-  75%  { opacity: 0.70; stroke-width: 0.6px; }
-  100% { opacity: 0.95; stroke-width: 0.65px; }
-}
-
-@keyframes lightningCoronaPulse {
-  0%   { opacity: 0.25; stroke-width: 1.8px; }
-  50%  { opacity: 0.65; stroke-width: 2.6px; filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.8)); }
-  100% { opacity: 0.25; stroke-width: 1.8px; }
-}
-
 /* Fix Badge Multicuadrilla: cero parpadeo y cero jitter */
 .multicrew-badge {
   cursor: pointer;

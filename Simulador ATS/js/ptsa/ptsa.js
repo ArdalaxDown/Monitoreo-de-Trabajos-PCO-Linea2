@@ -811,16 +811,21 @@ function initAnimationEnginePTSA() {
           item.trackDistance = Math.max(0, Math.min(zone.length, distance));
           if (distance >= zone.length) item.dir = -1;
           if (distance <= 0) item.dir = 1;
-          const point = zone.path.getPointAtLength(item.trackDistance);
-          item.x = point.x * PTSA_DRAW_SCALE;
-          item.y = point.y * PTSA_DRAW_SCALE;
+          const index = Math.min(Math.floor(item.trackDistance / zone.sampleStep), zone.samples.length - 2);
+          const start = zone.samples[index];
+          const end = zone.samples[index + 1];
+          const fraction = item.trackDistance / zone.sampleStep - index;
+          item.x = (start.x + (end.x - start.x) * fraction) * PTSA_DRAW_SCALE;
+          item.y = (start.y + (end.y - start.y) * fraction) * PTSA_DRAW_SCALE;
         }
         const dx = item.x - startX;
         if (Math.abs(dx) > 0.005 && Math.sign(dx) !== view.direction) {
           view.direction = Math.sign(dx);
           view.facing.setAttribute('transform', `scale(${view.direction} 1)`);
         }
-        if (speed > 0) view.token.setAttribute('transform', `translate(${item.x.toFixed(2)} ${item.y.toFixed(2)})`);
+        if (speed > 0 && (item.x !== startX || item.y !== startY)) {
+          view.token.setAttribute('transform', `translate(${item.x.toFixed(2)} ${item.y.toFixed(2)})`);
+        }
         if (!crew && speed > 0) {
           const gain = Math.min(speed / 24, 1);
           const suspension = (Math.sin(timestamp / 95) * .55 * gain).toFixed(2);
@@ -1190,6 +1195,9 @@ function renderCatenaryMapPTSA() {
   const surface = document.getElementById('catenary-layer');
   const tunnels = document.getElementById('yard-tunnel-catenary');
   const cuts = ptsaState.catenary.deenergizedZones;
+  const estado = cuts.join('|');
+  if (surface.dataset.estadoCatenaria === estado) return;
+  surface.dataset.estadoCatenaria = estado;
   const ns = 'http://www.w3.org/2000/svg';
   surface.replaceChildren();
   tunnels.replaceChildren();

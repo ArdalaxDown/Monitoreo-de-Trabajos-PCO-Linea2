@@ -28,20 +28,30 @@ function apagarSparksDeCrew(crew, el) {
   nodosSparksDeCrew(crew, el).forEach(sp => { sp.style.opacity = "0"; });
 }
 
-function aplicarSpriteCrewSiActivo(crew, el) {
-  if (!el) return;
-  const atlasKey = crewSpriteAtlasKey(crew);
-  if (!atlasKey) return;
-  if (crew._spriteFrame === undefined) return;
-  spritePilotSetFrame(el, atlasKey, crew._spriteFrame);
+const nodosVisualesVP = new WeakMap();
+function nodosTokenVP(el) {
+  let nodos = nodosVisualesVP.get(el);
+  if (!nodos) {
+    nodos = {
+      visual: el.querySelector('.crew-visual, .veh-visual'),
+      beam: el.querySelector('.crew-flashlight-beam, .headlight-beam'),
+      label: el.querySelector('.crew-status-label'),
+      legL: el.querySelector('.crew-leg-left'),
+      legR: el.querySelector('.crew-leg-right'),
+      flag: el.querySelector('.companion-flag'),
+      spokes: el.querySelectorAll('.veh-wheel-spoke')
+    };
+    nodosVisualesVP.set(el, nodos);
+  }
+  return nodos;
 }
 
-function aplicarSpriteVehSiActivo(veh, el) {
-  if (!el) return;
-  const atlasKey = vehicleSpriteAtlasKey(veh);
-  if (!atlasKey) return;
-  if (veh._spriteFrame === undefined) return;
-  spritePilotSetFrame(el, atlasKey, veh._spriteFrame);
+function pintarSpriteVP(entity, el, atlasKey) {
+  if (atlasKey && entity._spriteFrame !== undefined) spritePilotSetFrame(el, atlasKey, entity._spriteFrame);
+}
+
+function actualizarTransformacionVP(el, transformacion) {
+  if (el.getAttribute('transform') !== transformacion) el.setAttribute('transform', transformacion);
 }
 
 function initAnimationEngine() {
@@ -64,7 +74,6 @@ function initAnimationEngine() {
     const semanticScale = 0.65 + Math.pow(zoomFactor, 0.85) * 1.55;
     
     // 1. Actualizar animacion de Cuadrillas a pie
-    asignarSeguidoresDeGrupo();
     appState.crews.forEach(crew => {
       if (crew.pendingStart) return;
       const crewVisual = getCrewModel(crew);
@@ -93,7 +102,7 @@ function initAnimationEngine() {
           const tSafe = `translate(${crew.x.toFixed(1)}, ${ySafe.toFixed(1)}) scale(${semanticScale.toFixed(3)})`;
           if (el.getAttribute("transform") !== tSafe) el.setAttribute("transform", tSafe);
           
-          const label = el.querySelector(".crew-status-label");
+          const label = nodosTokenVP(el).label;
           if (label) {
             const textoSafe = `🛡️ ${crew.responsible} [Andén Seguro]`;
             if (label.textContent !== textoSafe) label.textContent = textoSafe;
@@ -119,12 +128,12 @@ function initAnimationEngine() {
             const sparksOverlay = el.querySelector(".crew-sparks-overlay");
             if (sparksOverlay) sparksOverlay.style.display = "none";
           }
-          const visual = el.querySelector(".crew-visual");
+          const visual = nodosTokenVP(el).visual;
           const safeVisualTransform = `translate(0, -15) scale(${CREW_VISUAL_SCALE}) translate(0, 15)`;
           if (visual && visual.getAttribute("transform") !== safeVisualTransform) {
             visual.setAttribute("transform", safeVisualTransform);
           }
-          aplicarSpriteCrewSiActivo(crew, el);
+          pintarSpriteVP(crew, el, crewAtlasKey);
         }
         return;
       }
@@ -203,11 +212,11 @@ function initAnimationEngine() {
         // pulso leve en faena. Fundido por swing para no dar saltos al conmutar estado.
         const bobWalk = -Math.cos(crew.walkPhase * 2) * crewProfile.bob * swing * AMP_MOVIMIENTO;
         const bobWork = Math.sin(timestamp / (185 + crewVisual.index * 13)) * (0.7 + crewProfile.bob * 0.25) * (1 - swing) * AMP_MOVIMIENTO;
-        el.setAttribute("transform", `translate(${crew.x.toFixed(1)}, ${(yBase + (authoredMotion ? 0 : bobWalk + bobWork)).toFixed(1)}) scale(${semanticScale.toFixed(3)})`);
+        actualizarTransformacionVP(el, `translate(${crew.x.toFixed(1)}, ${(yBase + (authoredMotion ? 0 : bobWalk + bobWork)).toFixed(1)}) scale(${semanticScale.toFixed(3)})`);
         
         // Squash & stretch de videojuego para dar peso y juego al personaje
         // (el caminar se liga a walkPhase: estira al alzar el cuerpo, comprime al apoyar)
-        const visual = el.querySelector(".crew-visual");
+        const visual = nodosTokenVP(el).visual;
         if (visual) {
           const squashY = authoredMotion ? 1
             : 1 + Math.sin(timestamp / (105 + crewVisual.index * 11)) * 0.035 * (1 - swing)
@@ -215,12 +224,12 @@ function initAnimationEngine() {
           const squashX = (crew.dir || 1) * (1 / squashY);
           const sx = squashX * CREW_VISUAL_SCALE;
           const sy = squashY * CREW_VISUAL_SCALE;
-          visual.setAttribute("transform", `translate(0, -15) scale(${sx.toFixed(3)}, ${sy.toFixed(3)}) translate(0, 15)`);
+          actualizarTransformacionVP(visual, `translate(0, -15) scale(${sx.toFixed(3)}, ${sy.toFixed(3)}) translate(0, 15)`);
         }
         
         // Linterna: el atributo se escribe solo si cambia el sentido de la marcha
         // (la comprobación con getAttribute cubre también el re-render del token).
-        const beam = el.querySelector(".crew-flashlight-beam");
+        const beam = nodosTokenVP(el).beam;
         if (beam) {
           const escalaBeam = `scale(${crew.dir || 1}, 1)`;
           if (crew._flashDir !== (crew.dir || 1) || beam.getAttribute("transform") !== escalaBeam) {
@@ -283,9 +292,9 @@ function initAnimationEngine() {
 
         // Kinemática procedimental: walk-cycle ligado a walkPhase y amortiguado por
         // swing -> los pies se asientan sin salto al empezar a trabajar; quietas en faena.
-        const legL = el.querySelector(".crew-leg-left");
-        const legR = el.querySelector(".crew-leg-right");
-        if (legL && legR && (swing > 0.001 || crew._legsActive)) {
+        const legL = nodosTokenVP(el).legL;
+        const legR = nodosTokenVP(el).legR;
+        if (!crewAtlasKey && legL && legR && (swing > 0.001 || crew._legsActive)) {
           crew._legsActive = swing > 0.001;
           const legAngle = Math.sin(crew.walkPhase) * crewProfile.stepAngle * (crew.dir || 1) * swing * AMP_MOVIMIENTO;
           legL.setAttribute("transform", `rotate(${legAngle.toFixed(2)}, -3, 4)`);
@@ -295,13 +304,13 @@ function initAnimationEngine() {
         // La vibración fina de la herramienta la anima CSS (.crew-tamper-tool /
         // tamperPercuss); escribirle aquí un transform sería ignorado porque la
         // animación CSS tiene prioridad sobre el atributo (antes era un write fallido por frame).
-        const flagEl = el.querySelector(".companion-flag");
-        if (flagEl) {
+        const flagEl = nodosTokenVP(el).flag;
+        if (!crewAtlasKey && flagEl) {
           const flagSway = Math.sin(timestamp / 110) * 12;
           flagEl.setAttribute("transform", `rotate(${flagSway.toFixed(1)}, -5, -9)`);
         }
         
-        const label = el.querySelector(".crew-status-label");
+        const label = nodosTokenVP(el).label;
         if (label) {
           const textoLabel = crew.isWorking
             ? `👷 ${crew.responsible} [Trabajando]`
@@ -309,7 +318,7 @@ function initAnimationEngine() {
           if (label.textContent !== textoLabel) label.textContent = textoLabel;
         }
 
-        aplicarSpriteCrewSiActivo(crew, el);
+        pintarSpriteVP(crew, el, crewAtlasKey);
       }
     });
     
@@ -372,12 +381,12 @@ function initAnimationEngine() {
         
         const blend = veh._moveBlend;
         const rumble = Math.sin(timestamp / 35) * 0.7 * blend * AMP_MOVIMIENTO;
-        el.setAttribute("transform", `translate(${veh.x.toFixed(1)}, ${(yBase + rumble).toFixed(2)}) scale(${semanticScale.toFixed(3)})`);
+        actualizarTransformacionVP(el, `translate(${veh.x.toFixed(1)}, ${(yBase + rumble).toFixed(2)}) scale(${semanticScale.toFixed(3)})`);
         
         // Chug-chug y cabeceo de suspensión del vehículo auxiliar: translate/rotate
         // mínimos añadidos al transform del visual y amortiguados por blend
         // (cero balanceo si está detenida). Sin conflictos CSS desde la fix de veh-chug-vibe.
-        const visual = el.querySelector(".veh-visual");
+        const visual = nodosTokenVP(el).visual;
         if (visual) {
           const chugY = Math.sin(timestamp / 95) * 0.55 * blend * AMP_MOVIMIENTO;
           const cabeceo = Math.sin(timestamp / 160) * 0.8 * blend * AMP_MOVIMIENTO;
@@ -385,12 +394,12 @@ function initAnimationEngine() {
           const squashX = (veh.dir || 1) * (1 / squashY);
           const baseScale = `scale(${squashX.toFixed(3)}, ${squashY.toFixed(3)})`;
           const baseRot = rotDeg !== 0 ? ` rotate(${(rotDeg * (veh.dir || 1)).toFixed(2)})` : '';
-          visual.setAttribute("transform", `translate(0, ${chugY.toFixed(2)}) rotate(${cabeceo.toFixed(2)}) ${baseScale}${baseRot}`);
+          actualizarTransformacionVP(visual, `translate(0, ${chugY.toFixed(2)}) rotate(${cabeceo.toFixed(2)}) ${baseScale}${baseRot}`);
         }
         
         // El haz solo se reescribe al cambiar de sentido (y una vez tras re-render):
         // reasignar points/fill cada frame recomputa el gradiente y hace titilar el faro.
-        const beam = el.querySelector(".headlight-beam");
+        const beam = nodosTokenVP(el).beam;
         if (beam) {
           const puntosBeam = veh.dir === -1 ? "-48,-2 -135,-22 -135,16" : "48,-2 135,-22 135,16";
           if (veh._beamDir !== veh.dir || beam.getAttribute("points") !== puntosBeam) {
@@ -404,8 +413,8 @@ function initAnimationEngine() {
         // el CSS ya no anima .veh-wheel-spoke. No se escribe nada con blend <= 0.02,
         // de modo que al detenerse el vehículo las ruedas quedan congeladas en su
         // último ángulo (solo se escriben cuando cambia el grado efectivo).
-        const spokes = el.querySelectorAll(".veh-wheel-spoke");
-        if (spokes.length > 0 && blend > 0.02) {
+        const spokes = nodosTokenVP(el).spokes;
+        if (!vehicleAtlasKey && spokes.length > 0 && blend > 0.02) {
           const wheelDeg = ((veh.x * 14) % 360).toFixed(1);
           if (veh._wheelDeg !== wheelDeg) {
             veh._wheelDeg = wheelDeg;
@@ -416,7 +425,7 @@ function initAnimationEngine() {
         // Mariposa de escape: aleteo por CSS (.veh-exhaust-flapper / flapperBounce);
         // sin transform JS que la animación CSS pisaría de todos modos.
 
-        aplicarSpriteVehSiActivo(veh, el);
+        pintarSpriteVP(veh, el, vehicleAtlasKey);
       }
     });
     
