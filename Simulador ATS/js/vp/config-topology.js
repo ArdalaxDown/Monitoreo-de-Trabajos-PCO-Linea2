@@ -152,7 +152,7 @@ const appState = {
   vehicles: [],
   completedJobs: [], // Trabajos concluidos archivados para el relevo y SPCO
   historyLog: [],
-  activeTab: 'all',  // 'all' | 'crews' | 'vehicles' | 'completed'
+  activeTab: 'active',
   searchQuery: '',
   selectedTokenForQuickEdit: null,
   

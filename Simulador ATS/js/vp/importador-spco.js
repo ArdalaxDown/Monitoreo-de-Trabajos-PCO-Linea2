@@ -8,7 +8,7 @@
  *   "E20-E21 via 2"        → tramo E20–E21 solo en Vía 2
  *   "PV20 - E24"           → tramo PV20–E24 en ambas vías (no se dice la vía)
  *   "E21-E20"              → tramo E20–E21 en ambas vías
- *   "PTSA ..."             → solo se registra como texto (PTSA en desarrollo)
+ *   "PTSA TK3"             → trabajo en Patio Taller
  *
  * Tipo de trabajo: detecta vehículos por el comentario del PCO o por la columna
  * USO DE VAF / TREN (VAF, dresina, Bivial, Lory, camión, etc.).
@@ -57,7 +57,9 @@ const SPCO_RAMAL = {
   D2: { xMin: 3340, xMax: 3440, zone: 'Z-RAMAL-D2', label: 'Ramal D2 hacia PTSA' }
 };
 
+const SPCO_BORRADOR_KEY = 'ATS_SPCO_BORRADOR_V1';
 let spcoFilas = [];
+let spcoBorrador = [];
 
 function spcoNorm(str) {
   return String(str || '')
@@ -185,9 +187,23 @@ function spcoInterpretarZona(texto) {
   const { tramos, desconocidos } = spcoBuscarTramos(t);
   if (!tramos.length) {
     if (ramal) return ramal;
+    const estacion = t.match(/^(?:ESTACION\s+)?(E\s*-?\s*\d{2}|EVITAMIENTO|OVALO|COLECTORA|HERMILIO|MERCADO|MSA)(?:\s+(?:V(?:IA)?\s*([12])|AMBAS\s+VIAS))?$/);
+    if (estacion) {
+      const codigo = SPCO_ALIAS[estacion[1]] || estacion[1].replace(/[\s-]/g, '');
+      const zona = ZONAS_VIA.find(z => z.isStation && z.id === `Z-${codigo}`);
+      if (!zona) return { error: `Estación desconocida: ${codigo}` };
+      return {
+        vias: estacion[2] ? ['V' + estacion[2]] : ['V1', 'V2'],
+        xMin: zona.xStart,
+        xMax: zona.xEnd,
+        zones: [zona.id],
+        label: zona.name,
+        total: 1
+      };
+    }
     return { error: desconocidos.length
       ? `Punto desconocido: ${desconocidos[0]}`
-      : 'No encuentro un tramo en el comentario. Ej.: "E20-E21 via 2"' };
+      : 'Indica una estación, un tramo o un ramal (por ejemplo E20 AMBAS VÍAS, E20-E21 VÍA 2 o D1)' };
   }
 
   const primero = tramos[0];
@@ -216,13 +232,22 @@ function spcoPersonas(textoComentario) {
 function spcoNombreVehiculo(comentario, uso) {
   const texto = `${spcoNorm(comentario)} ${spcoNorm(uso)}`;
   const nombres = [
-    ['Camión Bivial', /\bBI[\s-]?VIAL\b|\bBIVIA\b/],
+    ['Manlift', /\bMAN[\s-]?LIFT?S?\b/],
+    ['Tolva', /\bTOLVAS?\b/],
+    ['Furgón', /\bFURGON(?:ES)?\b/],
+    ['Unidad de rescate', /\b(?:RESCATE|ENCARRILAMIENTO)\b/],
+    ['Laboratorio de vía', /\bLABORATORIOS?\b/],
+    ['Pickup', /\bPICK[\s-]?UPS?\b/],
+    ['Amoladora', /\bAMOLADORAS?\b/],
+    ['Plataforma', /\bPLATAFORMAS?\b/],
+    ['Cisterna', /\bCISTERNAS?\b/],
+    ['Camión grúa', /\bCAMION(?:ES)?\s+GRUAS?\b/],
+    ['Camión Bivial', /\bBI[\s-]?VIAL(?:ES)?\b|\bBIVIA\b/],
     ['Lory', /\bLOR{1,2}Y\b/],
     ['Dresina', /\bDRESINAS?\b/],
     ['Unimog', /\bUNIMOG\b/],
     ['Unimon', /\bUNIMON\b/],
     ['Locomotora', /\bLOCOMOTOR(?:A|AS|ES)?\b/],
-    ['Camión grúa', /\bCAMION(?:ES)?\s+GRUAS?\b/],
     ['Camioneta', /\bCAMIONETAS?\b/],
     ['Camión', /\bCAMION(?:ES)?\b/],
     ['Grúa', /\bGRUAS?\b/],
@@ -230,17 +255,44 @@ function spcoNombreVehiculo(comentario, uso) {
     ['Excavadora', /\bEXCAVADORAS?\b/],
     ['Tractor', /\bTRACTORES?\b/],
     ['Montacargas', /\bMONTACARGAS\b/],
-    ['Plataforma', /\bPLATAFORMAS?\b/],
     ['Vagón', /\bVAGONES?\b/],
     ['Volquete', /\bVOLQUETES?\b/],
-    ['Cisterna', /\bCISTERNAS?\b/],
+    ['Tren', /\bTREN(?:ES)?\b/],
     ['VAF', /\bVAF\b/]
   ];
   const encontrado = nombres.find(([, regex]) => regex.test(texto));
   return encontrado ? encontrado[0] : '';
 }
 
-function spcoConstruirFilas(parsed) {
+function spcoBloqueComentario(comentario) {
+  const etiquetas = /(?:^|[\n\r|;])\s*(UBICACI[OÓ]N|N\s*PERSONAS|VAF\s*N[UÚ]MERO|OBS)\s*:/gi;
+  const coincidencias = [...comentario.matchAll(etiquetas)];
+  if (!coincidencias.some(m => spcoNorm(m[1]) === 'UBICACION')) return null;
+  const campos = {};
+  coincidencias.forEach((m, i) => {
+    const inicio = m.index + m[0].length;
+    const fin = coincidencias[i + 1]?.index ?? comentario.length;
+    campos[spcoNorm(m[1])] = comentario.slice(inicio, fin).trim();
+  });
+  return campos;
+}
+
+function spcoInterpretarDestino(texto) {
+  const ubicacion = texto.replace(/^(?:PTSA|PATIO TALLER)\b[ :.-]*/, '');
+  const patio = ubicacion.match(/^(TK\s*[1-5]|TEST\s*TRACK|ZONA\s+MANUAL|ZM)(?=$|[ ;|,.])/);
+  if (patio) {
+    const clave = patio[1].replace(/\s/g, '');
+    const zona = clave.startsWith('TK') ? clave : clave === 'TESTTRACK' ? 'TestTrack' : 'manual';
+    return { mapa: 'PTSA', vias: [zona], zones: [zona], label: zona === 'manual' ? 'Zona Manual' : zona };
+  }
+  const tramo = spcoInterpretarZona(ubicacion);
+  if (ubicacion !== texto && !tramo.vias?.every(via => via === 'D1' || via === 'D2')) {
+    return { error: 'Indica una zona de PTSA (TK1 a TK5, TestTrack, ZM, D1 o D2)' };
+  }
+  return { ...tramo, mapa: 'VP' };
+}
+
+function spcoConstruirFilas(parsed, seleccion = new Map()) {
   const headers = parsed[0];
   const idx = {};
   Object.keys(SPCO_COLUMNAS).forEach(k => { idx[k] = spcoBuscarColumna(headers, SPCO_COLUMNAS[k]); });
@@ -251,6 +303,8 @@ function spcoConstruirFilas(parsed) {
   }
 
   const existentes = [...appState.crews, ...appState.vehicles];
+  const patio = BranchWork.readYard();
+  const existentesPatio = [...(patio.crews || []), ...(patio.vehicles || [])];
   const otsVistas = new Set();
   const filas = [];
   const celda = (row, k) => (idx[k] === -1 || idx[k] >= row.length ? '' : row[idx[k]].trim());
@@ -258,68 +312,76 @@ function spcoConstruirFilas(parsed) {
   for (let i = 1; i < parsed.length; i++) {
     const row = parsed[i];
     const comentario = celda(row, 'comentario');
+    const bloque = spcoBloqueComentario(comentario);
+    const vaf = bloque ? (bloque['VAF NUMERO'] || '').trim() : '';
+    const vafNumerica = /^(?:VAF\s*)?\d+$/i.test(vaf)
+      ? identificarVaf('VAF ' + vaf.replace(/^VAF\s*/i, '')) : '';
+    const auxiliar = bloque && vaf && spcoNorm(vaf) !== 'NO' && !/^VAF$/i.test(vaf)
+      ? spcoNombreVehiculo(vaf, '') : '';
+    const observacion = bloque ? (bloque.OBS || '').trim() : '';
     const f = {
       n: filas.length + 1,
+      indice: i,
       empresa: celda(row, 'empresa'),
       ot: celda(row, 'ot'),
       responsable: celda(row, 'responsable'),
       cuadrilla: celda(row, 'cuadrilla'),
-      unidadVaf: identificarVaf(comentario),
+      unidadVaf: bloque ? (vafNumerica || identificarVaf(vaf)) : identificarVaf(comentario),
       zonaTexto: comentario,
-      personas: spcoPersonas(comentario),
+      personas: bloque ? (/^\d+$/.test(bloque['N PERSONAS'] || '') ? Number(bloque['N PERSONAS']) : null) : spcoPersonas(comentario),
+      observacion: bloque ? (/^NO$/i.test(observacion) ? '' : observacion) : null,
       usoRaw: celda(row, 'uso'),
       radio: celda(row, 'radio'),
       estado: 'ok',
       mensaje: '',
-      incluir: true
+      incluir: seleccion.get(i) !== false
     };
     if (!f.empresa && !f.ot && !comentario) continue;
 
     // Vehículo: revisar el comentario completo y la columna de uso indicada por SPCO.
     const textoUso = spcoNorm(celda(row, 'uso'));
-    f.vehiculoLabel = spcoNombreVehiculo(comentario, textoUso);
-    f.tipo = SPCO_REGEX_VEHICULO.test(spcoNorm(comentario)) || SPCO_REGEX_VEHICULO_USO.test(textoUso)
-      ? 'vehiculo'
-      : 'pie';
+    f.vehiculoLabel = bloque ? (auxiliar && auxiliar !== 'VAF' ? vaf : f.unidadVaf) : spcoNombreVehiculo(comentario, textoUso);
+    f.tipo = bloque ? (f.vehiculoLabel ? 'vehiculo' : 'pie')
+      : (SPCO_REGEX_VEHICULO.test(spcoNorm(comentario)) || SPCO_REGEX_VEHICULO_USO.test(textoUso) ? 'vehiculo' : 'pie');
 
     // Permiso de trabajo: código SPV-... (de la columna ORDEN DE TRABAJO o de cualquier celda)
     const buscaPermiso = s => (String(s || '').toUpperCase().match(/SPV[-A-Z0-9]+/) || [])[0] || '';
     f.permiso = buscaPermiso(f.ot) || buscaPermiso(row.join(' '));
 
-    const tCom = spcoNorm(comentario);
+    const tCom = spcoNorm(bloque ? bloque.UBICACION : comentario);
     const tZona = spcoNorm(celda(row, 'zona'));
-    const textoPTSA = tCom || tZona;
-    const enPTSA = /^(?:PTSA\b|PATIO TALLER\b)/.test(textoPTSA);
-
-    let interpComentario = spcoInterpretarZona(tCom);
-    const comentarioEnRamal = interpComentario.vias &&
-      interpComentario.vias.some(via => via === 'D1' || via === 'D2');
-    let interp = enPTSA && !comentarioEnRamal ? { ptsa: true } : interpComentario;
-    if (!enPTSA && interp.error && tZona) {
-      const alterna = spcoInterpretarZona(tZona);
+    let interp = spcoInterpretarDestino(tCom);
+    if (interp.error && !bloque && tZona) {
+      const alterna = spcoInterpretarDestino(tZona);
       if (!alterna.error) interp = alterna;
     }
+    const notaEstado = bloque ? f.observacion : comentario.match(/\bOBS\s*:\s*([\s\S]*)/i)?.[1];
+    f.inSafeZone = f.tipo === 'pie' &&
+      /(?:^|[.,;|]\s*)(?:SIN INGRESO A (?:LA )?VIA|ZONA SEGURA|ANDEN SEGURO)\b/.test(spcoNorm(notaEstado));
 
     const avisos = [];
 
-    if (interp.error) {
+    if (bloque && vaf && spcoNorm(vaf) !== 'NO' && !f.vehiculoLabel) {
+      f.estado = 'error';
+      f.mensaje = 'Indica el número de VAF, el nombre del vehículo auxiliar o escribe NO';
+    } else if (bloque && f.personas === null) {
+      f.estado = 'error';
+      f.mensaje = 'Indica la cantidad en N PERSONAS';
+    } else if (interp.error) {
       f.estado = 'error';
       f.mensaje = interp.error;
-      f.incluir = false;
-    } else if (interp.ptsa) {
-      f.estado = 'ptsa';
-      f.mensaje = 'PTSA en desarrollo: se registra solo como texto';
-      f.incluir = false;
     } else {
       Object.assign(f, interp);
       if (interp.total > 1) {
         avisos.push(`Comentario con ${interp.total} tramos; se usa el primero`);
       }
-      if (f.permiso && (otsVistas.has(f.permiso) || existentes.some(e => e.ot === f.permiso))) {
+      const trabajos = f.mapa === 'PTSA' ? existentesPatio : existentes;
+      if (f.permiso && (otsVistas.has(f.permiso) || trabajos.some(e => e.ot === f.permiso))) {
         avisos.push('Permiso ya cargado');
       }
       if (f.permiso) otsVistas.add(f.permiso);
-      const traslapes = existentes.filter(e => f.vias.includes(e.via) && e.xMax > f.xMin && e.xMin < f.xMax);
+      const traslapes = trabajos.filter(e => f.vias.includes(e.via) &&
+        (f.mapa === 'PTSA' || (e.xMax > f.xMin && e.xMin < f.xMax)));
       if (traslapes.length) {
         avisos.push('Se traslapa con ' + (traslapes[0].responsible || traslapes[0].vehicleType));
       }
@@ -334,7 +396,64 @@ function spcoConstruirFilas(parsed) {
   }
 
   if (!filas.length) return { error: 'No se encontraron trabajos. Revisa que los datos tengan encabezados y filas.' };
+  spcoMarcarConflictos(filas, patio);
   return { filas };
+}
+
+function spcoMarcarConflictos(filas, patio) {
+  const candidatas = filas.filter(f => f.estado !== 'error');
+  const proyecciones = candidatas.flatMap(f => f.vias.map(via => ({
+    fila: f, via, zones: f.zones, inSafeZone: f.inSafeZone,
+    responsible: f.responsable || f.permiso,
+    vehicleType: (f.observacion !== null && f.vehiculoLabel) || f.unidadVaf || f.permiso || f.responsable
+  })));
+
+  for (const fila of candidatas) {
+    if (fila.inSafeZone) continue;
+    const otras = proyecciones.filter(item => item.fila !== fila && item.fila.mapa === fila.mapa);
+    const activos = fila.mapa === 'VP' ? appState : patio;
+    const ocupacion = {
+      crews: [...(activos.crews || []), ...otras.filter(item => item.fila.tipo === 'pie')],
+      vehicles: [...(activos.vehicles || []), ...otras.filter(item => item.fila.tipo === 'vehiculo')]
+    };
+    const tipo = fila.tipo === 'pie' ? 'crew' : 'vehicle';
+    const motivos = [];
+    for (const via of fila.vias) {
+      if (fila.mapa === 'VP') {
+        const resultado = checkZonesConflict(fila.zones, via, tipo, null, ocupacion);
+        if (resultado.conflict) motivos.push(resultado.reason);
+      } else {
+        const resultado = BranchWork.yardConflict(via, tipo, ocupacion);
+        if (resultado.conflict) motivos.push(resultado.reason);
+      }
+    }
+    if (motivos.length) {
+      fila.estado = 'conflicto';
+      fila.mensaje = motivos.join(' ');
+    }
+  }
+}
+
+function spcoLista(fila) {
+  return fila.estado === 'ok' || fila.estado === 'warn';
+}
+
+function spcoGuardarBorrador() {
+  try {
+    localStorage.setItem(SPCO_BORRADOR_KEY, JSON.stringify(spcoBorrador));
+    return true;
+  } catch {
+    spcoAlert('error', 'El navegador no pudo guardar los pendientes para la próxima sesión.');
+    return false;
+  }
+}
+
+function spcoValidarBorrador() {
+  const seleccion = new Map(spcoFilas.map(f => [f.indice, f.incluir]));
+  spcoFilas = spcoBorrador.length > 1
+    ? spcoConstruirFilas(spcoBorrador, seleccion).filas || []
+    : [];
+  spcoRender();
 }
 
 function spcoAlert(tipo, msg) {
@@ -347,32 +466,42 @@ function spcoAlert(tipo, msg) {
 function spcoProcesar() {
   const input = document.getElementById('spco-input').value.trim();
   if (!input) {
-    spcoFilas = [];
-    spcoRender();
-    spcoAlert('error', 'Pega los datos copiados desde Excel antes de procesar.');
+    spcoValidarBorrador();
+    if (!spcoFilas.length) spcoAlert('error', 'Pega los datos copiados desde Excel antes de procesar.');
     return;
   }
   const parsed = spcoParseTSV(input);
   if (parsed.length < 2) {
-    spcoFilas = [];
-    spcoRender();
     spcoAlert('error', 'No se encontraron datos. Copia los encabezados junto con las filas.');
     return;
   }
-  const resultado = spcoConstruirFilas(parsed);
-  if (resultado.error) {
-    spcoFilas = [];
-    spcoRender();
-    spcoAlert('error', resultado.error);
+  const headers = Object.values(SPCO_COLUMNAS);
+  const indices = headers.map(nombre => spcoBuscarColumna(parsed[0], nombre));
+  const faltantes = ['empresa', 'ot', 'responsable', 'comentario']
+    .map(k => SPCO_COLUMNAS[k]).filter(nombre => indices[headers.indexOf(nombre)] === -1);
+  if (faltantes.length) {
+    spcoAlert('error', 'Faltan columnas en los datos copiados: ' + faltantes.join(', '));
     return;
   }
-  spcoFilas = resultado.filas;
-  spcoRender();
-  spcoAlert('success', 'Revisa la tabla. Las filas marcadas se importarán al simulador.');
+  const borrador = spcoBorrador.length ? spcoBorrador : [headers];
+  const vistas = new Set(borrador.slice(1).map(fila => JSON.stringify(fila)));
+  for (const fila of parsed.slice(1)) {
+    const normalizada = indices.map(indice => fila[indice]?.trim() || '');
+    const clave = JSON.stringify(normalizada);
+    if (vistas.has(clave)) continue;
+    vistas.add(clave);
+    borrador.push(normalizada);
+  }
+  spcoBorrador = borrador;
+  document.getElementById('spco-input').value = '';
+  spcoValidarBorrador();
+  if (spcoGuardarBorrador()) {
+    spcoAlert('success', 'Marca los trabajos listos. Puedes editar el comentario PCO de las filas pendientes y volver a validar.');
+  }
 }
 
 function spcoEstadoBadge(f) {
-  const etiquetas = { ok: 'OK', warn: 'AVISO', error: 'ERROR', ptsa: 'PTSA' };
+  const etiquetas = { ok: 'OK', warn: 'AVISO', error: 'ERROR', conflicto: 'CONFLICTO' };
   return `<span class="spco-badge spco-badge-${f.estado}">${etiquetas[f.estado]}</span>`;
 }
 
@@ -389,26 +518,25 @@ function spcoRender() {
   }
 
   const cuenta = k => spcoFilas.filter(f => f.estado === k).length;
-  const importables = spcoFilas.filter(f => f.incluir && (f.estado === 'ok' || f.estado === 'warn')).length;
+  const importables = spcoFilas.filter(f => f.incluir && spcoLista(f)).length;
   resumen.innerHTML =
     `<span class="spco-chip spco-chip-ok">${cuenta('ok')} OK</span>` +
     `<span class="spco-chip spco-chip-warn">${cuenta('warn')} con aviso</span>` +
-    `<span class="spco-chip spco-chip-error">${cuenta('error')} con error</span>` +
-    `<span class="spco-chip spco-chip-ptsa">${cuenta('ptsa')} PTSA (texto)</span>` +
+    `<span class="spco-chip spco-chip-error">${cuenta('error') + cuenta('conflicto')} pendientes</span>` +
     `<span class="spco-chip">${importables} para importar</span>`;
 
-  let html = '<div class="spco-table-scroll"><table class="spco-table"><thead><tr>' +
+  const encabezado = '<div class="spco-table-scroll"><table class="spco-table"><thead><tr>' +
     '<th>Importar</th><th>N°</th><th>Estado</th><th>Empresa</th><th>Permiso</th><th>Responsable</th>' +
     '<th>Comentario PCO</th><th>Tramo</th><th>Tipo</th><th>Personas</th><th>Radio</th><th>Detalle</th>' +
     '</tr></thead><tbody>';
 
+  let html = '<h4>Trabajos listos</h4>' + encabezado;
   spcoFilas.forEach((f, i) => {
-    const sinTramo = f.estado === 'error' || f.estado === 'ptsa';
-    const bloqueada = sinTramo;
-    const tramo = sinTramo ? '—' : `${f.label} · ${f.vias.length > 1 ? 'V1 + V2' : f.vias[0]}`;
-    const tipo = sinTramo ? '—' : (f.tipo === 'vehiculo' ? '🚜 Vehículo' : '👷 A pie');
+    if (!spcoLista(f)) return;
+    const tramo = `${f.vias.some(v => v === 'D1' || v === 'D2') ? 'VP + PTSA' : f.mapa} · ${f.label}${f.mapa === 'VP' ? ' · ' + f.vias.join(' + ') : ''}`;
+    const tipo = f.tipo === 'vehiculo' ? '🚜 ' + spcoEsc(f.vehiculoLabel || 'Vehículo') : f.inSafeZone ? '🛡️ Andén Seguro' : '👷 A pie';
     html += `<tr class="spco-row-${f.estado}">` +
-      `<td><input type="checkbox" data-spco-idx="${i}" ${f.incluir ? 'checked' : ''} ${bloqueada ? 'disabled' : ''}></td>` +
+      `<td><input type="checkbox" data-spco-idx="${i}" ${f.incluir ? 'checked' : ''}></td>` +
       `<td>${f.n}</td>` +
       `<td>${spcoEstadoBadge(f)}</td>` +
       `<td>${spcoEsc(f.empresa)}</td>` +
@@ -417,64 +545,101 @@ function spcoRender() {
       `<td class="spco-celda-larga" title="${spcoEsc(f.zonaTexto)}">${spcoEsc(f.zonaTexto)}</td>` +
       `<td>${spcoEsc(tramo)}</td>` +
       `<td>${tipo}</td>` +
-      `<td>${sinTramo || f.personas === null ? '—' : f.personas}</td>` +
+      `<td>${f.personas === null ? '—' : f.personas}</td>` +
       `<td>${spcoEsc(f.radio)}</td>` +
       `<td>${spcoEsc(f.mensaje)}</td>` +
       '</tr>';
   });
 
   html += '</tbody></table></div>';
+  const pendientes = spcoFilas.filter(f => !spcoLista(f));
+  if (pendientes.length) {
+    html += '<div class="spco-pendientes-heading"><h4>Pendientes de revisión</h4>' +
+      '<button type="button" class="btn-table-action danger" data-spco-descartar-todas>Limpiar pendientes</button></div><div class="spco-table-scroll"><table class="spco-table spco-pendientes">' +
+      '<thead><tr><th>N°</th><th>Permiso</th><th>Responsable</th><th>Motivo</th><th>Comentario PCO</th><th>Acción</th></tr></thead><tbody>';
+    for (const f of pendientes) {
+      html += `<tr class="spco-row-${f.estado === 'conflicto' ? 'warn' : 'error'}">
+        <td>${f.n}</td><td>${spcoEsc(f.permiso || f.ot)}</td><td>${spcoEsc(f.responsable)}</td>
+        <td>${spcoEstadoBadge(f)} <p>${spcoEsc(f.mensaje)}</p></td>
+        <td><details><summary>Editar comentario</summary>
+          <form data-spco-editar="${f.indice}">
+            <textarea class="spco-input" name="comentario" aria-label="Comentario PCO de la fila ${f.n}" rows="4">${spcoEsc(f.zonaTexto)}</textarea>
+            <button class="action-btn" type="submit">Guardar y validar</button>
+          </form>
+        </details></td>
+        <td><button type="button" class="btn-table-action danger" data-spco-descartar="${f.indice}" aria-label="Descartar fila ${f.n}">Descartar</button></td></tr>`;
+    }
+    html += '</tbody></table></div>';
+  }
   wrap.innerHTML = html;
   btnImport.disabled = importables === 0;
 }
 
-function spcoImportar() {
-  const seleccionadas = spcoFilas.filter(f => f.incluir && (f.estado === 'ok' || f.estado === 'warn'));
-  if (!seleccionadas.length) return;
+function spcoQuitarFilas(filas) {
+  const indices = new Set(filas.map(f => f.indice));
+  const indicesRestantes = new Map();
+  spcoBorrador = spcoBorrador.filter((_, indice) => {
+    if (indices.has(indice)) return false;
+    indicesRestantes.set(indice, indicesRestantes.size);
+    return true;
+  });
+  spcoFilas = spcoFilas.filter(f => !indices.has(f.indice));
+  spcoFilas.forEach(f => { f.indice = indicesRestantes.get(f.indice); });
+  spcoValidarBorrador();
+}
 
-  const hora = new Date().toLocaleTimeString('es-PE', { hour12: false, hour: '2-digit', minute: '2-digit' });
+function spcoImportar() {
+  spcoValidarBorrador();
+  const seleccionadas = spcoFilas.filter(f => f.incluir && spcoLista(f));
+  if (!seleccionadas.length) {
+    spcoAlert('error', 'Revisa los pendientes antes de importar.');
+    return;
+  }
+
   const sello = Date.now().toString().slice(-6);
   let seq = 0;
   let creadas = 0;
+  const patio = { crews: [], vehicles: [] };
+  const viaPrincipal = { crews: [], vehicles: [], historyLog: [] };
 
   seleccionadas.forEach(f => {
+    const destino = f.mapa === 'PTSA' ? patio : viaPrincipal;
     f.vias.forEach(via => {
       seq++;
       const base = {
         via,
         zones: f.zones,
         zoneLabel: f.label,
-        xMin: f.xMin,
-        xMax: f.xMax,
-        x: (f.xMin + f.xMax) / 2,
+        ...(f.mapa === 'VP' ? { xMin: f.xMin, xMax: f.xMax, x: (f.xMin + f.xMax) / 2 } : {}),
         dir: 1,
-        timeIn: hora,
+        pendingStart: true,
+        timeIn: '',
         timeOut: '',
         ot: f.permiso || f.ot,
-        notes: `Permiso ${f.permiso || f.ot || 's/n'} · ${f.zonaTexto.slice(0, 120)}`
+        notes: f.observacion === null ? `Permiso ${f.permiso || f.ot || 's/n'} · ${f.zonaTexto.slice(0, 120)}` : f.observacion
       };
 
       if (f.tipo === 'vehiculo') {
-        appState.vehicles.push({
+        destino.vehicles.push({
           ...base,
           id: `VEH-SP${sello}${seq}`,
           type: 'vehicle',
           unitCode: f.unidadVaf,
           shortLabel: f.unidadVaf,
-          vehicleType: f.unidadVaf || `${f.vehiculoLabel || 'VAF'} ${f.permiso || f.ot || seq}`,
+          vehicleType: (f.observacion !== null && f.vehiculoLabel) || f.unidadVaf || `${f.vehiculoLabel || 'VAF'} ${f.permiso || f.ot || seq}`,
           driver: f.responsable || 'Operador SPCO',
           leader: null,
           company: f.empresa || 'Sin empresa',
           radio: f.radio || 'Ch-01 / Tráfico',
-          speed: 28
+          speed: f.mapa === 'PTSA' ? 18 : 28
         });
-        appState.historyLog.push({
+        viaPrincipal.historyLog.push({
           timestamp: new Date().toISOString(),
           action: 'IMPORTACION_SPCO',
           detail: `VAF ${f.permiso || f.ot} (${f.empresa}) importado en ${f.label} (${via}).`
         });
       } else {
-        appState.crews.push({
+        destino.crews.push({
           ...base,
           id: `CRW-SP${sello}${seq}`,
           type: 'crew',
@@ -483,13 +648,13 @@ function spcoImportar() {
           company: f.empresa || 'Sin empresa',
           count: f.personas,
           radio: f.radio || 'Ch-02',
-          speed: 16,
+          speed: f.mapa === 'PTSA' ? 12 : 16,
           isWorking: false,
-          inSafeZone: false,
+          inSafeZone: f.inSafeZone,
           workTimer: 0,
           workCountdown: 6 + Math.random() * 4
         });
-        appState.historyLog.push({
+        viaPrincipal.historyLog.push({
           timestamp: new Date().toISOString(),
           action: 'IMPORTACION_SPCO',
           detail: `Cuadrilla ${f.responsable} (Permiso ${f.permiso || f.ot}) importada en ${f.label} (${via}).`
@@ -499,26 +664,35 @@ function spcoImportar() {
     });
   });
 
-  spcoFilas.filter(f => f.estado === 'ptsa').forEach(f => {
-    appState.historyLog.push({
-      timestamp: new Date().toISOString(),
-      action: 'SPCO_PTSA_TEXTO',
-      detail: `PTSA (solo texto): Permiso ${f.permiso || f.ot} · ${f.responsable} · ${f.zonaTexto.slice(0, 120)}`
-    });
-  });
+  try {
+    BranchWork.saveYardImports(patio);
+  } catch (error) {
+    spcoAlert('error', 'No se pudo guardar la importación de PTSA. ' + error.message);
+    return;
+  }
+  appState.crews.push(...viaPrincipal.crews);
+  appState.vehicles.push(...viaPrincipal.vehicles);
+  appState.historyLog.push(...viaPrincipal.historyLog);
 
   persistState();
   renderAll();
   playSound('coin');
   showToast(`${creadas} ficha(s) importadas desde el SPCO.`, 'success');
-  closeModal('modal-import-spco');
+  spcoQuitarFilas(seleccionadas);
+  if (spcoGuardarBorrador()) spcoAlert('success', `${creadas} ficha(s) importadas. Los trabajos restantes quedan en revisión.`);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  try {
+    const guardado = JSON.parse(localStorage.getItem(SPCO_BORRADOR_KEY) || '[]');
+    if (Array.isArray(guardado)) spcoBorrador = guardado;
+  } catch { /* El importador puede iniciar con un borrador vacío. */ }
+
   const btnOpen = document.getElementById('btn-open-spco-import');
   if (btnOpen) {
     btnOpen.addEventListener('click', () => {
       playSound('click');
+      spcoValidarBorrador();
       openModal('modal-import-spco');
     });
   }
@@ -530,9 +704,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnLimpiar) {
     btnLimpiar.addEventListener('click', () => {
       document.getElementById('spco-input').value = '';
-      spcoFilas = [];
       document.getElementById('spco-alert').hidden = true;
-      spcoRender();
     });
   }
 
@@ -541,6 +713,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const wrap = document.getElementById('spco-table-wrap');
   if (wrap) {
+    wrap.addEventListener('click', event => {
+      const boton = event.target.closest('[data-spco-descartar], [data-spco-descartar-todas]');
+      if (!boton) return;
+      const pendientes = spcoFilas.filter(f => !spcoLista(f));
+      const todas = boton.hasAttribute('data-spco-descartar-todas');
+      const filas = todas ? pendientes : pendientes.filter(f => f.indice === Number(boton.dataset.spcoDescartar));
+      if (!filas.length) return;
+      if (todas && !window.confirm(`¿Descartar las filas pendientes (${filas.length}) del borrador SPCO?`)) return;
+      spcoQuitarFilas(filas);
+      if (spcoGuardarBorrador()) spcoAlert('success', filas.length === 1 ? 'Se descartó una fila del borrador.' : `Se descartaron ${filas.length} filas del borrador.`);
+    });
+    wrap.addEventListener('submit', event => {
+      const form = event.target.closest('[data-spco-editar]');
+      if (!form) return;
+      event.preventDefault();
+      const indice = Number(form.dataset.spcoEditar);
+      const columna = spcoBorrador[0].indexOf(SPCO_COLUMNAS.comentario);
+      spcoBorrador[indice][columna] = form.elements.comentario.value.trim();
+      spcoValidarBorrador();
+      if (spcoGuardarBorrador()) spcoAlert('success', 'Comentario actualizado. Revisa el resultado de la validación.');
+    });
     wrap.addEventListener('change', (e) => {
       const idx = e.target.getAttribute && e.target.getAttribute('data-spco-idx');
       if (idx === null || idx === undefined) return;

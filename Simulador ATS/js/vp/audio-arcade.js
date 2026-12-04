@@ -341,23 +341,13 @@ function stopCurrentSong() {
   activeSongAudioNodes = [];
   activeSongName = null;
   
-  // Limpiar auras de todos los tokens
-  document.querySelectorAll('.saiyan-aura, .starman-rainbow, .pikachu-storm, .zelda-triforce, .eva-berserk').forEach(el => {
-    el.classList.remove('saiyan-aura', 'starman-rainbow', 'pikachu-storm', 'zelda-triforce', 'eva-berserk');
-  });
-
   // Limpiar indicadores visuales de reproducción en la Sala Arcade
   document.querySelectorAll('.arcade-btn-play').forEach(btn => btn.classList.remove('active-song'));
 }
 
-function applyAuraToAllTokens(auraClass) {
-  document.querySelectorAll('.crew-token, .vehicle-token, .multicrew-badge').forEach(el => {
-    el.classList.add(auraClass);
-  });
-}
-
 function playChiptuneSong(songKey) {
   stopCurrentSong();
+  CrewArcade.celebrate(songKey);
   
   // Si el audio está silenciado, activarlo automáticamente para escuchar el secreto
   if (!appState.audioEnabled) {
@@ -430,7 +420,6 @@ function playChiptuneSong(songKey) {
   // 1. DRAGON BALL Z — "CHA-LA HEAD-CHA-LA" (CORO COMPLETO)
   // ==========================================================================
   if (songKey === 'dbz') {
-    applyAuraToAllTokens('saiyan-aura');
     showToast('🔥 ¡MODO SUPER SAIYAN ACTIVADO! Cha-La Head-Cha-La sonando a todo volumen...', 'warning');
 
     const melody = [
@@ -465,7 +454,6 @@ function playChiptuneSong(songKey) {
   // 2. SUPER MARIO BROS — OVERWORLD THEME & INVENCIBILIDAD STARMAN
   // ==========================================================================
   else if (songKey === 'mario') {
-    applyAuraToAllTokens('starman-rainbow');
     showToast('⭐ ¡MODO STARMAN ACTIVADO! Super Mario Bros — ¡Invencibilidad total en cantones!', 'success');
 
     const melody = [
@@ -499,7 +487,6 @@ function playChiptuneSong(songKey) {
   // 3. POKÉMON — WILD BATTLE THEME (GAME BOY DMG RED/BLUE)
   // ==========================================================================
   else if (songKey === 'pokemon') {
-    applyAuraToAllTokens('pikachu-storm');
     showToast('⚡ ¡UN POKÉMON SALVAJE APARECIÓ! Tormenta eléctrica en la catenaria 1500V...', 'info');
 
     // Descenso cromático de encuentro inicial Game Boy
@@ -537,7 +524,6 @@ function playChiptuneSong(songKey) {
   // 4. THE LEGEND OF ZELDA — "SONG OF STORMS" (VALS EN RE MENOR)
   // ==========================================================================
   else if (songKey === 'zelda') {
-    applyAuraToAllTokens('zelda-triforce');
     showToast('🗡️ ¡CANCIÓN DE LAS TORMENTAS! El poder sagrado de la Trifuerza protege la vía...', 'success');
 
     const melody = [
@@ -571,7 +557,6 @@ function playChiptuneSong(songKey) {
   // 5. NEON GENESIS EVANGELION — "A CRUEL ANGEL'S THESIS" (MODO BERSERK)
   // ==========================================================================
   else if (songKey === 'evangelion') {
-    applyAuraToAllTokens('eva-berserk');
     showToast('🤖 ¡MODO BERSERK ACTIVADO! Unidad EVA-01 sincronizada con Vía Principal...', 'danger');
 
     const melody = [
@@ -662,14 +647,14 @@ function playChiptuneSong(songKey) {
 // 23. HOTSPOTS DE PASCUA, CONTADOR Y SALA ARCADE
 // ==============================================================================
 const EASTER_HOTSPOTS = [
-  { key: 'pokemon', label: 'Pokémon', icon: '⚡', x: 895, y: 32, song: 'pokemon', aura: 'pikachu-storm', official: 'https://www.youtube.com/@PokemonOficialES' },
-  { key: 'dbz', label: 'Dragon Ball Z', icon: '🔥', x: 1040, y: 170, song: 'dbz', aura: 'saiyan-aura', official: 'https://www.youtube.com/@DragonBallOficial' },
-  { key: 'xmas', label: 'Navidad L2', icon: '🎄', x: 1260, y: 86, song: 'xmas', aura: null, official: 'https://open.spotify.com/search/villancicos%20clasicos' },
-  { key: 'mario', label: 'Super Mario', icon: '⭐', x: 44, y: 172, song: 'mario', aura: 'starman-rainbow', official: 'https://www.youtube.com/@NintendoAmerica' },
-  { key: 'zelda', label: 'Zelda', icon: '🗡️', x: 3514, y: 172, song: 'zelda', aura: 'zelda-triforce', official: 'https://www.youtube.com/@NintendoAmerica' },
-  { key: 'pacman', label: 'Pac-Man', icon: '•••', x: 1900, y: 402, song: 'pacman', aura: null, official: 'https://www.youtube.com/@BandaiNamcoAm' },
-  { key: 'sonic', label: 'Sonic', icon: '💨', x: 2120, y: 170, song: 'sonic', aura: null, official: 'https://www.youtube.com/@SEGA' },
-  { key: 'eva', label: 'Tetris / EVA', icon: '⬡', x: 3304, y: -42, song: 'evangelion', aura: 'eva-berserk', official: 'https://open.spotify.com/search/evangelion%20cruel%20angel%20thesis' }
+  { key: 'pokemon', label: 'Pokémon', icon: '⚡', x: 895, y: 32, song: 'pokemon', official: 'https://www.youtube.com/@PokemonOficialES' },
+  { key: 'dbz', label: 'Dragon Ball Z', icon: '🔥', x: 1040, y: 170, song: 'dbz', official: 'https://www.youtube.com/@DragonBallOficial' },
+  { key: 'xmas', label: 'Navidad L2', icon: '🎄', x: 1260, y: 86, song: 'xmas', official: 'https://open.spotify.com/search/villancicos%20clasicos' },
+  { key: 'mario', label: 'Super Mario', icon: '⭐', x: 44, y: 172, song: 'mario', official: 'https://www.youtube.com/@NintendoAmerica' },
+  { key: 'zelda', label: 'Zelda', icon: '🗡️', x: 3514, y: 172, song: 'zelda', official: 'https://www.youtube.com/@NintendoAmerica' },
+  { key: 'pacman', label: 'Pac-Man', icon: '•••', x: 1900, y: 402, song: 'pacman', official: 'https://www.youtube.com/@BandaiNamcoAm' },
+  { key: 'sonic', label: 'Sonic', icon: '💨', x: 2120, y: 170, song: 'sonic', official: 'https://www.youtube.com/@SEGA' },
+  { key: 'eva', label: 'Tetris / EVA', icon: '⬡', x: 3304, y: -42, song: 'evangelion', official: 'https://open.spotify.com/search/evangelion%20cruel%20angel%20thesis' }
 ];
 
 const EASTER_STORAGE_KEY = 'ATS_REPLICA_EASTER_HOTSPOTS_V1';
@@ -775,30 +760,6 @@ function discoverHotspot(key) {
   if (hotspot.song) {
     playChiptuneSong(hotspot.song);
   }
-  if (hotspot.aura) {
-    applyAuraToAllTokens(hotspot.aura);
-    setTimeout(() => {
-      document.querySelectorAll(`.${hotspot.aura}`).forEach(el => el.classList.remove(hotspot.aura));
-    }, 6000);
-  }
-
-  if (key === 'xmas') {
-    document.querySelectorAll('.crew-token').forEach(el => {
-      el.classList.add('santa-pompon');
-      setTimeout(() => el.classList.remove('santa-pompon'), 6000);
-    });
-  } else if (key === 'pacman') {
-    document.querySelectorAll('.vehicle-token').forEach(el => {
-      el.classList.add('pacman-mouth');
-      setTimeout(() => el.classList.remove('pacman-mouth'), 6000);
-    });
-  } else if (key === 'sonic') {
-    document.querySelectorAll('.vehicle-token').forEach(el => {
-      el.style.filter = 'drop-shadow(0 0 8px #38bdf8)';
-      setTimeout(() => el.style.filter = '', 4000);
-    });
-  }
-
   if (wasNew) {
     const btn = document.getElementById('btn-open-easter-eggs');
     if (btn) {

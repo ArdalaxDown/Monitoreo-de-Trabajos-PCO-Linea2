@@ -8,90 +8,6 @@
   color: #f1f5f9;
 }
 
-/* Insignia de Marca SIEMENS */
-.siemens-brand-badge {
-  background: linear-gradient(135deg, #00646e 0%, #00878a 100%);
-  color: #ffffff;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  font-size: 11.5px;
-  font-weight: 900;
-  letter-spacing: 1.8px;
-  padding: 4px 10px;
-  border-radius: 4px;
-  border: 1px solid rgba(0, 210, 190, 0.45);
-  box-shadow: 0 0 12px rgba(0, 160, 153, 0.35);
-}
-
-/* Submenú de Modos SCADA Siemens (MT, TGBT, DC, PATIO, DIAG) */
-.siemens-subnav {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  background: rgba(15, 23, 42, 0.85);
-  padding: 3px 6px;
-  border-radius: 6px;
-  border: 1px solid rgba(56, 189, 248, 0.2);
-}
-
-.subnav-btn {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.8px;
-  padding: 3px 8px;
-  border-radius: 4px;
-  color: #94a3b8;
-  cursor: pointer;
-  transition: all 0.15s ease-out;
-}
-
-.subnav-btn:hover {
-  color: #ffffff;
-  background: rgba(56, 189, 248, 0.15);
-}
-
-.subnav-btn.active {
-  color: #ffffff;
-  background: #0284c7;
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
-}
-
-/* Botón Conmutador hacia Vía Principal */
-.btn-switch-vp {
-  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
-  color: #ffffff !important;
-  font-weight: 900 !important;
-  font-size: 11px !important;
-  letter-spacing: 0.8px !important;
-  border: 1px solid rgba(56, 189, 248, 0.5) !important;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.4) !important;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.btn-switch-vp:hover {
-  background: #38bdf8 !important;
-  color: #0b111e !important;
-  transform: translateY(-1.5px);
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.8) !important;
-}
-
-/* Badge de perfil de operador */
-.operator-profile-badge {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  border-radius: 6px;
-  padding: 4px 9px;
-  font-size: 10.5px;
-  font-family: monospace;
-  color: #cbd5e1;
-}
-
 /* Canvas y Viewport de PTSA */
 .ptsa-viewport {
   background: #070c16;
@@ -124,4 +40,253 @@
 /* Fichas y botones en barra de herramientas de PTSA */
 .ptsa-toolbar {
   background: rgba(11, 18, 32, 0.96) !important;
+}
+
+#ptsa-track-svg { display: block; width: 100%; height: 100%; }
+.yard-map { font-family: var(--font-main, system-ui), sans-serif; }
+.yard-map text { text-anchor: middle; pointer-events: none; }
+.yard-manual-footprint { fill: #b58a1820; stroke: #ae893d; stroke-width: .85; }
+.ptsa-zone-highlight { stroke-linecap: round; stroke-linejoin: round; }
+#work-span-layer .ptsa-zone-highlight { cursor: pointer; }
+#drag-selection-layer { pointer-events: none; }
+.yard-buildings { fill: url(#yard-shop-panels); stroke: #c69a42; stroke-width: 1.2; }
+.yard-rails { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.yard-auto { color: #6fd899; }
+.yard-manual { color: #e4bd60; }
+.yard-tunnels { color: #8497ac; }
+.yard-auto .rail-clearance { stroke: #0c1420; stroke-width: 11; }
+.yard-rails .rail-bed { stroke: #374959; stroke-width: 5.2; }
+.yard-rails .rail-sleepers { stroke: #8696a1; stroke-width: 5.2; stroke-dasharray: .7 5; stroke-linecap: butt; }
+.yard-rails .rail-center { stroke: currentColor; stroke-width: 1.7; }
+.yard-tunnels .rail-bed { stroke: #253447; }
+.yard-tunnels .rail-sleepers { stroke: #56687b; }
+.yard-tunnels .rail-center { stroke-dasharray: 5 3; }
+.yard-manual .rail-bed { stroke: #4b4435; stroke-width: 3.8; }
+.yard-manual .rail-sleepers { stroke-width: 3.8; }
+.yard-buffers { fill: none; stroke: #f6d689; stroke-width: 2.4; }
+.yard-sector text { font-size: 11px; font-weight: 800; letter-spacing: 1px; fill: currentColor; }
+.yard-sector rect { fill: #111f2a; stroke: currentColor; }
+.yard-sector-auto { color: #83dea6; }
+.yard-sector-manual { color: #f2c969; }
+.yard-sign rect, .ptsa-vp-link rect { fill: #073553; stroke: #59bcdf; }
+.yard-sign path { fill: none; stroke: #59bcdf; }
+.yard-sign text, .ptsa-vp-link text { fill: #edf9ff; font-size: 12px; font-weight: 750; }
+.yard-track-badge rect { fill: #0c2122; stroke: #639f80; stroke-width: .9; }
+.yard-track-badge text { fill: #d8fce6; font: 700 10.5px ui-monospace, monospace; }
+.yard-tunnel-hit use { fill: none; stroke: transparent; stroke-width: 10; }
+.ptsa-vp-link:hover rect, .ptsa-vp-link:focus-visible rect { fill: #0c6387; stroke: white; }
+.yard-tunnel-hit:hover use, .yard-tunnel-hit:focus-visible use { stroke: #38bdf866; }
+#sys-header.ptsa-header {
+  height: auto;
+  min-height: 48px;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding-block: 5px;
+}
+.ptsa-header .brand-section { flex: 0 0 auto; }
+.ptsa-header .header-telemetry {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+.ptsa-header .header-telemetry > * { flex-shrink: 0; }
+.ptsa-quicknav {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.ptsa-quicknav > * { flex: 0 0 auto; }
+.ptsa-quicknav .quicknav-title { font-size: .75rem; color: #9eb1c7; }
+.ptsa-quicknav .nav-pill {
+  padding: 4px 9px;
+  border: 1px solid #36506d;
+  border-radius: 5px;
+  background: #132239;
+  color: #dcebf8;
+  font-size: .75rem;
+  cursor: pointer;
+}
+.ptsa-quicknav .nav-pill:hover { background: #254260; }
+#ptsa-orientation[aria-pressed="true"] { border-color: #38bdf8; }
+
+/* Catenaria PTSA y jerarquía visual del plano */
+.ptsa-energy-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px 12px;
+  flex: 0 0 auto;
+  background: #0b1522;
+  border-bottom: 1px solid #253a50;
+}
+.ptsa-energy-strip button {
+  --energy-color: #76d9ff;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 9px;
+  color: #e7f3ff;
+  background: #142235;
+  border: 1px solid #314b61;
+  border-radius: 6px;
+  text-align: left;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.ptsa-energy-strip button.is-cut {
+  --energy-color: #c6d3e2;
+  border-color: #516378;
+  background: #172130;
+}
+.ptsa-energy-strip button:hover { border-color: var(--energy-color); }
+.ptsa-energy-strip button:focus-visible { outline: 2px solid #a8dfff; outline-offset: 2px; }
+.ptsa-energy-letter {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: var(--energy-color);
+  font: 800 .75rem ui-monospace, monospace;
+}
+.ptsa-energy-route { font-size: .75rem; color: #c0d2e2; }
+.ptsa-energy-strip strong { color: var(--energy-color); white-space: nowrap; font: 800 .75rem ui-monospace, monospace; }
+.ptsa-energy-coverage { font-size: .75rem; color: #a9bcd0; }
+.yard-sector-test { color: #a8bcff; }
+.yard-sector[data-yard-energy] { color: #89dcff; }
+.yard-sector[data-yard-energy].is-cut { color: #c6d3e2; }
+.yard-sector.is-cut rect { fill: #172130; }
+.yard-sector[data-yard-energy] text { letter-spacing: .35px; }
+.yard-test { color: #8faaff; }
+.yard-energy-layer, .yard-energy-layer .catenary-plasma-stream { pointer-events: none; }
+.yard-energy-layer .catenary-cut-line { fill: none; }
+.ptsa-body #btn-catenary-panel.ptsa-catenary-cut { color: #c6d3e2; border-left-color: #64748b; }
+#modal-catenary .catenary-sector-card.deenergized {
+  border-color: #516378;
+  background: #172130;
+}
+#modal-catenary .catenary-sector-card.deenergized .sector-status { color: #c6d3e2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .yard-energy-layer path { animation: none; }
+}
+.yard-token-label { fill: #101c2c; stroke: #63c7ed; stroke-width: 1.6; }
+.crew-token .yard-token-label { stroke: #f3bd57; }
+.yard-token-name { fill: #f5f9ff; font: 750 13.5px system-ui, sans-serif; }
+
+@media (max-width: 660px) {
+  .ptsa-energy-strip { gap: 5px; padding-inline: 7px; }
+  .ptsa-energy-strip button {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 5px;
+    row-gap: 4px;
+    padding: 5px;
+  }
+  .ptsa-energy-strip strong { grid-column: 2; }
+  .ptsa-energy-route { font-size: .68rem; }
+}
+
+#modal-catenary .catenary-sector-grid { grid-template-columns: 1fr; }
+#modal-catenary .sector-info { min-width: 0; }
+#modal-catenary .sector-toggle-btn { flex: 0 0 auto; margin-left: 8px; }
+
+
+@media (max-width: 660px) {
+  .ptsa-header .brand-section { width: 100%; min-width: 0; gap: 7px; }
+  .ptsa-header .brand-title { min-width: 0; }
+  .ptsa-header .brand-title h1 { font-size: .75rem; line-height: 1.15; }
+  .ptsa-header .brand-title span { font-size: .62rem; }
+  #monopoly-toolbar.ptsa-toolbar {
+    height: auto;
+    display: grid;
+    gap: 6px;
+    padding: 6px 7px;
+  }
+  .ptsa-toolbar .toolbar-group { display: grid; gap: 5px; }
+  .ptsa-toolbar .toolbar-group:first-child { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ptsa-toolbar .toolbar-group:last-child { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ptsa-toolbar .toolbar-label, .ptsa-toolbar .pegman-text span { display: none; }
+  .ptsa-toolbar .pegman-chip { min-width: 0; gap: 6px; padding-inline: 7px; height: 32px; }
+  .ptsa-toolbar .pegman-text strong { font-size: .69rem; }
+  .ptsa-toolbar .action-btn { min-width: 0; padding-inline: 4px; font-size: .59rem; letter-spacing: .1px; }
+}
+
+.ptsa-map-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  flex: 0 0 auto;
+  background: var(--bg-panel);
+}
+.ptsa-map-tools .ptsa-energy-strip { padding: 4px 10px; background: transparent; }
+.ptsa-dock-actions { display: flex; align-items: center; gap: 12px; }
+.ptsa-body .yard-rails .rail-bed { stroke: #26364a; stroke-width: 7.1; }
+.ptsa-body .yard-rails .rail-sleepers { stroke: #657e95; stroke-width: 7.4; stroke-dasharray: 1.15 4.35; }
+.yard-rails .rail-steel { stroke: #9db4c8; stroke-width: 3.5; }
+.yard-tunnels .rail-steel { stroke: #65809b; }
+.yard-manual .rail-steel { stroke: #a49b7a; }
+.yard-rails .rail-center { stroke-width: 1.35; }
+.yard-sign rect, .ptsa-vp-link rect, .yard-track-badge rect {
+  fill: url(#yard-sign-surface);
+  stroke: #58a9d4;
+}
+.yard-track-badge text { fill: #e6f5ff; }
+.yard-token-label { fill: #070d17; fill-opacity: .94; stroke-width: 1.4; }
+.crew-token.yard-token-safe .yard-token-label { stroke: #10b981; }
+.yard-token-name { font-family: ui-monospace, monospace; }
+
+@media (max-width: 1120px) {
+  .ptsa-map-tools { grid-template-columns: minmax(0, 1fr); }
+  .ptsa-dock-actions > div:last-child { display: none; }
+}
+@media (max-width: 660px) {
+  .ptsa-body #bottom-dock { overflow: auto; }
+  .ptsa-body #bottom-dock.dock-collapsed { height: auto !important; }
+  .ptsa-body .dock-header { flex-wrap: wrap; }
+  .ptsa-body .dock-tabs { overflow-x: auto; min-width: 0; max-width: 100%; }
+  .ptsa-body .dock-tab { flex-shrink: 0; }
+  .ptsa-dock-actions { gap: 6px; min-width: 0; }
+}
+
+@media (min-width: 661px) {
+  #monopoly-toolbar.ptsa-toolbar { gap: 10px; overflow-x: auto; }
+  .ptsa-toolbar .toolbar-group { flex-shrink: 0; gap: 8px; }
+  .ptsa-toolbar .action-btn,
+  .ptsa-toolbar .pegman-text { white-space: nowrap; }
+}
+@media (max-width: 660px) {
+  .ptsa-body #bottom-dock { overflow: hidden; }
+  .ptsa-body .dock-header {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    gap: 4px;
+    padding: 0 8px 5px;
+  }
+  .ptsa-body .dock-tabs { gap: 8px; white-space: nowrap; }
+  .ptsa-body .dock-tab { padding: 6px 3px; }
+  .ptsa-dock-actions .dock-search-box { flex: 1; min-width: 0; }
+  .ptsa-dock-actions input { width: 100%; min-width: 0; }
+  .ptsa-dock-actions #btn-toggle-dock { min-height: 28px; flex-shrink: 0; }
+}
+
+.yard-rail-art, .yard-nominal-overlay, .yard-sign image, .ptsa-vp-link image,
+.yard-contact, .yard-actor-light { pointer-events: none; }
+.yard-nominal-overlay .rail-center { stroke-width: 1.15; opacity: .84; }
+.yard-map .yard-sign .station-sign-glint { fill: #e0f2fe; stroke: none; }
+.yard-sign:nth-of-type(even) .station-sign-glint { animation-delay: -1.9s; }
+.yard-contact { fill: #070b14; opacity: .56; }
+.yard-token-safe .crew-flashlight-beam,
+.yard-sprite-facing:has(.crew-acting) .crew-flashlight-beam { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  #ptsa-track-svg .station-sign-glint { animation: none; }
 }

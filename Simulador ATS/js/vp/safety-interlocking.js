@@ -14,17 +14,21 @@
  *    - Dos vehículos NO pueden coexistir en la misma zona en la misma vía.
  *    - Además, DEBEN DEJAR MÍNIMO 1 CANTÓN LIBRE DE SEPARACIÓN (zona buffer de seguridad por frenado).
  */
-function checkZonesConflict(zoneIds, via, entityType, ignoreEntityId = null) {
+function checkZonesConflict(zoneIds, via, entityType, ignoreEntityId = null, ocupacion = appState) {
   if (!zoneIds || zoneIds.length === 0) return { conflict: false, reason: '' };
   
+  const crews = ocupacion === appState ? ocupacion.crews.filter(item => !item.pendingStart) : ocupacion.crews;
+  const vehicles = ocupacion === appState ? ocupacion.vehicles.filter(item => !item.pendingStart) : ocupacion.vehicles;
   const zoneList = Array.isArray(zoneIds) ? zoneIds : Array.from(zoneIds);
   
   // Verificación específica para Ramales D1 y D2
   if (via === 'D1' || via === 'D2' || zoneList.some(id => id.includes('RAMAL-D'))) {
     const ramalId = via === 'D1' || zoneList.includes('Z-RAMAL-D1') ? 'D1' : 'D2';
+    const remoteConflict = BranchWork.conflict(ramalId, entityType);
+    if (remoteConflict) return remoteConflict;
     const ramalZoneId = ramalId === 'D1' ? 'Z-RAMAL-D1' : 'Z-RAMAL-D2';
-    const existingCrews = appState.crews.filter(c => c.id !== ignoreEntityId && (c.via === ramalId || c.zones.includes(ramalZoneId)));
-    const existingVehs = appState.vehicles.filter(v => v.id !== ignoreEntityId && (v.via === ramalId || v.zones.includes(ramalZoneId)));
+    const existingCrews = crews.filter(c => c.id !== ignoreEntityId && (c.via === ramalId || c.zones.includes(ramalZoneId)));
+    const existingVehs = vehicles.filter(v => v.id !== ignoreEntityId && (v.via === ramalId || v.zones.includes(ramalZoneId)));
     
     if (entityType === 'vehicle') {
       if (existingVehs.length > 0) {
@@ -35,8 +39,9 @@ function checkZonesConflict(zoneIds, via, entityType, ignoreEntityId = null) {
         return { conflict: true, reason: `¡PROHIBIDO! En el ramal ${ramalId} la cuadrilla "${activeCrew.responsible}" está activa sobre la vía. Para autorizar paso de vehículo, replegar a zona segura.` };
       }
     } else {
-      if (existingVehs.length > 0) {
-        return { conflict: true, reason: `¡PROHIBIDO! En el ramal ${ramalId} está operando ${existingVehs[0].responsible || existingVehs[0].vehicleType}. Prohibido ingreso a pie.` };
+      const enManiobra = existingVehs.find(item => !item.vehicleStopped);
+      if (enManiobra) {
+        return { conflict: true, reason: `En el ramal ${ramalId} está operando ${enManiobra.vehicleType}. El personal a pie solo puede ingresar cuando la VAF esté detenida.` };
       }
     }
     return { conflict: false, reason: '' };
@@ -50,7 +55,7 @@ function checkZonesConflict(zoneIds, via, entityType, ignoreEntityId = null) {
   
   if (entityType === 'vehicle') {
     // 1. Verificar si hay cuadrillas a pie activas en el riel (no replegadas en zona segura)
-    const conflictCrew = appState.crews.find(c => 
+    const conflictCrew = crews.find(c =>
       !c.inSafeZone && c.via === via && c.zones.some(z => zoneList.includes(z))
     );
     if (conflictCrew) {
@@ -61,7 +66,7 @@ function checkZonesConflict(zoneIds, via, entityType, ignoreEntityId = null) {
     }
     
     // 2. Verificar separación con otros vehículos en la misma vía (Prohibida coexistencia y mínimo 1 cantón buffer libre)
-    for (const v of appState.vehicles) {
+    for (const v of vehicles) {
       if (ignoreEntityId && v.id === ignoreEntityId) continue;
       if (v.via !== via) continue;
       
@@ -90,8 +95,8 @@ function checkZonesConflict(zoneIds, via, entityType, ignoreEntityId = null) {
     }
   } else if (entityType === 'crew') {
     // Si se introduce una cuadrilla a pie en una zona ocupada por un vehículo auxiliar
-    const conflictVehicle = appState.vehicles.find(v => 
-      v.via === via && v.zones.some(z => zoneList.includes(z))
+    const conflictVehicle = vehicles.find(v =>
+      !v.vehicleStopped && v.via === via && v.zones.some(z => zoneList.includes(z))
     );
     if (conflictVehicle) {
       return {
@@ -112,6 +117,13 @@ window.toggleSafeZone = function(crewId, event) {
   const crew = appState.crews.find(c => c.id === crewId);
   if (!crew) return;
   
+  if (crew.inSafeZone && !crew.pendingStart) {
+    const resultado = checkZonesConflict(crew.zones, crew.via, 'crew', crew.id);
+    if (resultado.conflict) {
+      showToast(resultado.reason, 'danger');
+      return;
+    }
+  }
   crew.inSafeZone = !crew.inSafeZone;
   
   if (crew.inSafeZone) {
@@ -137,37 +149,62 @@ window.toggleSafeZone = function(crewId, event) {
   renderAll();
 };
 
-function concludeWorkJob(jobId, finalTimeOut, finalNotes) {
-  let item = null;
-  const cIdx = appState.crews.findIndex(c => c.id === jobId);
-  if (cIdx !== -1) {
-    item = appState.crews.splice(cIdx, 1)[0];
-  } else {
-    const vIdx = appState.vehicles.findIndex(v => v.id === jobId);
-    if (vIdx !== -1) {
-      item = appState.vehicles.splice(vIdx, 1)[0];
+window.cambiarEstadoVehiculoVP = function(id) {
+  const veh = appState.vehicles.find(item => item.id === id);
+  if (!veh || veh.pendingStart) return false;
+  if (veh.vehicleStopped) {
+    const resultado = checkZonesConflict(veh.zones, veh.via, 'vehicle', veh.id);
+    if (resultado.conflict) {
+      showToast(resultado.reason, 'danger');
+      return false;
     }
   }
-  
-  if (!item) return;
-  
-  item.timeOut = finalTimeOut || new Date().toLocaleTimeString('es-PE', { hour12: false, hour: '2-digit', minute: '2-digit' });
-  item.notes = finalNotes || item.notes || 'Trabajo completado y vía despejada';
-  item.status = 'CONCLUIDO';
-  item.completedTimestamp = new Date().toISOString();
-  
-  appState.completedJobs.unshift(item);
-  appState.historyLog.push({
-    timestamp: new Date().toISOString(),
-    action: 'TRABAJO_CONCLUIDO',
-    detail: `${item.type === 'crew' ? 'Cuadrilla ' + item.responsible : 'Vehículo ' + item.vehicleType} concluyó trabajo en ${item.zoneLabel} (${item.via}) a las ${item.timeOut}.`
-  });
-  
+  veh.vehicleStopped = !veh.vehicleStopped;
+  persistState();
+  renderAll();
+  showToast(veh.vehicleStopped ? 'VAF detenida.' : 'VAF en maniobra.', 'success');
+  return true;
+};
+
+function concluirTrabajosVP(ids, finalTimeOut, finalNotes) {
+  const seleccion = new Set(ids);
+  const trabajos = [...appState.crews, ...appState.vehicles].filter(item => seleccion.has(item.id));
+  if (!trabajos.length) return;
+
+  const ahora = new Date();
+  const hora = finalTimeOut || ahora.toLocaleTimeString('es-PE', { hour12: false, hour: '2-digit', minute: '2-digit' });
+  const timestamp = ahora.toISOString();
+  const grupoCierre = trabajos.length > 1 ? `${timestamp}|${trabajos[0].id}` : null;
+  appState.crews = appState.crews.filter(item => !seleccion.has(item.id));
+  appState.vehicles = appState.vehicles.filter(item => !seleccion.has(item.id));
+
+  for (const item of trabajos) {
+    item.timeOut = hora;
+    item.notes = finalNotes || item.notes || 'Trabajo completado y vía despejada';
+    item.status = 'CONCLUIDO';
+    item.completedTimestamp = timestamp;
+    item.grupoCierre = grupoCierre;
+    appState.historyLog.push({
+      timestamp,
+      action: 'TRABAJO_CONCLUIDO',
+      detail: `${item.responsible || item.vehicleType} concluyó en ${item.zoneLabel} (${item.via}) a las ${hora}.`
+    });
+  }
+
+  appState.completedJobs.unshift(...trabajos);
+  if (seleccion.has(appState.selectedTokenForQuickEdit?.id)) {
+    appState.selectedTokenForQuickEdit = null;
+    document.getElementById('token-quickcard').style.display = 'none';
+  }
+  document.getElementById('multicrew-popover').hidden = true;
+  document.getElementById('vp-token-ctxmenu').style.display = 'none';
   playSound('1up');
   persistState();
   renderAll();
-  showToast(`✔ Trabajo ${item.responsible || item.vehicleType} marcado como CONCLUIDO y archivado.`, 'success');
-}function grupoPermisoKey(c) {
+  showToast(`✔ Trabajo concluido en ${[...new Set(trabajos.map(item => item.via))].join(' y ')}.`, 'success');
+}
+
+function grupoPermisoKey(c) {
   return c && c.ot && c.type === 'crew' ? `${c.ot}|${c.responsible}` : null;
 }
 
@@ -185,7 +222,7 @@ function asignarSeguidoresDeGrupo() {
   appState.crews.forEach(c => {
     c.seguidorDe = null;
     const key = grupoPermisoKey(c);
-    if (!key) return;
+    if (!key || c.pendingStart) return;
     const lider = primero[key];
     if (!lider) { primero[key] = c; return; }
     if (c.xMin === lider.xMin && c.xMax === lider.xMax) c.seguidorDe = lider.id;
@@ -203,16 +240,6 @@ function copiarEstadoSeguidor(seguidor, lider) {
   // con las piernas perfectamente sincronizadas (comparten x en cada frame).
   seguidor.walkPhase = lider.walkPhase;
   seguidor._swing = lider._swing;
-}
-
-function sincronizarBurbujaSeguidor(seguidor, lider) {
-  const bL = document.getElementById(`retro-bubble-${lider.id}`);
-  const bF = document.getElementById(`retro-bubble-${seguidor.id}`);
-  const sL = document.getElementById(`bubble-slot-${lider.id}`);
-  const sF = document.getElementById(`bubble-slot-${seguidor.id}`);
-  if (!bL || !bF || !sL || !sF) return;
-  if (bF.style.display !== bL.style.display) bF.style.display = bL.style.display;
-  if (sF.innerHTML !== sL.innerHTML) sF.innerHTML = sL.innerHTML;
 }
 
 // Si un trabajo en Vía 2 pasa por el empalme de D1 o D2, pregunta si se conecta.
@@ -240,6 +267,8 @@ function ofrecerConexionRamal(entidad) {
 }
 
 function crearConexionRamal(origen, ramal) {
+  const check = checkZonesConflict(['Z-RAMAL-' + ramal], ramal, origen.type);
+  if (check.conflict) { showToast(check.reason, 'danger'); return; }
   const xMin = ramal === 'D1' ? 2920 : 3340;
   const xMax = ramal === 'D1' ? 3010 : 3440;
   const copia = {
@@ -267,16 +296,26 @@ function crearConexionRamal(origen, ramal) {
 }
 
 // Pregunta a qué vía aplicar la acción; si el trabajo solo está en una vía, ejecuta directo
-function pedirAlcanceVias(titulo, texto, miembros, cb) {
+function pedirAlcanceVias(titulo, texto, miembros, cb, permitirCierreMultiple = false) {
   if (miembros.length < 2) { cb(miembros); return; }
   document.getElementById('group-scope-title').textContent = titulo;
   document.getElementById('group-scope-text').textContent = texto;
-  ['V1', 'V2', 'D1', 'D2'].forEach(via => {
-    const btn = document.getElementById(`gs-${via.toLowerCase()}`);
-    const m = miembros.find(x => x.via === via);
-    btn.hidden = !m;
-    btn.onclick = () => { closeModal('modal-group-scope'); if (m) cb([m]); };
-  });
+  function configurarBoton(id, seleccion) {
+    const boton = document.getElementById(id);
+    boton.hidden = !seleccion.length;
+    boton.onclick = seleccion.length ? () => {
+      closeModal('modal-group-scope');
+      cb(seleccion);
+    } : null;
+  }
+  const vias = new Set(miembros.map(item => item.via));
+  for (const via of ['V1', 'V2', 'D1', 'D2']) {
+    const coincidencias = miembros.filter(item => item.via === via);
+    configurarBoton('gs-' + via.toLowerCase(), permitirCierreMultiple ? coincidencias : coincidencias.slice(0, 1));
+  }
+  const ambas = permitirCierreMultiple && vias.has('V1') && vias.has('V2');
+  configurarBoton('gs-ambas', ambas ? miembros.filter(item => item.via === 'V1' || item.via === 'V2') : []);
+  configurarBoton('gs-todas', permitirCierreMultiple && vias.size > (ambas ? 2 : 1) ? miembros : []);
   openModal('modal-group-scope');
 }
 window.reopenCompletedJob = function(jobId) {

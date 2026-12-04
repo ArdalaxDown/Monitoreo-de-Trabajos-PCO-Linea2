@@ -626,6 +626,7 @@ function initQuickEditCard() {
   const timeInInput = document.getElementById('quickcard-timein');
   const timeOutInput = document.getElementById('quickcard-timeout');
   const notesInput = document.getElementById('quickcard-notes');
+  const protectedZone = document.getElementById('quickcard-protected-zone');
   const viaSelect = document.getElementById('quickcard-via');
   const startSelect = document.getElementById('quickcard-zone-start');
   const endSelect = document.getElementById('quickcard-zone-end');
@@ -696,55 +697,49 @@ function initQuickEditCard() {
     const selectedZones = ZONAS_VIA.slice(minIdx, maxIdx + 1);
     const selectedZoneIds = selectedZones.map(z => z.id);
     
-    // 2. Validar con enclavamiento ATS excluyendo a la misma entidad
-    const conflict = checkZonesConflict(selectedZoneIds, newVia, token.type, token.id);
-    if (conflict.conflict) {
-      playSound('hazard');
-      showToast('🚫 BLOQUEADO POR ENCLAVAMIENTO ATS: ' + conflict.reason, 'danger');
-      return;
-    }
-    
-    // 3. Aplicar reubicación o ampliación de tramo
-    const xMin = selectedZones[0].xStart;
-    const xMax = selectedZones[selectedZones.length - 1].xEnd;
-    const centerX = xMin + (xMax - xMin) / 2;
-    
-    const viaChanged = token.via !== newVia;
-    const zonesChanged = token.zones.join(',') !== selectedZoneIds.join(',');
-    
-    token.via = newVia;
-    token.zones = selectedZoneIds;
-    token.xMin = xMin;
-    token.xMax = xMax;
-    token.zoneLabel = selectedZones.length > 1 ? (selectedZones[0].name + ' ➔ ' + selectedZones[selectedZones.length - 1].name) : selectedZones[0].name;
-    
-    // Si cambió de tramo o vía, reposicionar suavemente dentro del nuevo cantón
-    if (viaChanged || zonesChanged) {
-      token.x = centerX;
+    const modificoTramo = token.via !== newVia || token.zones.join(',') !== selectedZoneIds.join(',');
+    const grupo = miembrosGrupoTrabajo(token.id);
+    if (modificoTramo) {
+      const conflict = checkZonesConflict(selectedZoneIds, newVia, token.type, token.id);
+      if (conflict.conflict) {
+        playSound('hazard');
+        showToast('🚫 BLOQUEADO POR ENCLAVAMIENTO ATS: ' + conflict.reason, 'danger');
+        return;
+      }
+
+      token.via = newVia;
+      token.zones = selectedZoneIds;
+      token.xMin = selectedZones[0].xStart;
+      token.xMax = selectedZones[selectedZones.length - 1].xEnd;
+      token.x = (token.xMin + token.xMax) / 2;
+      token.zoneLabel = selectedZones.length > 1
+        ? selectedZones[0].name + ' ➔ ' + selectedZones[selectedZones.length - 1].name
+        : selectedZones[0].name;
       appState.historyLog.push({
         timestamp: new Date().toISOString(),
         action: 'CAMBIO_TRAMO',
-        detail: (token.type === 'crew' ? 'Cuadrilla ' + token.responsible : 'Vehículo ' + token.vehicleType) + ' reubicado/ampliado a ' + token.zoneLabel + ' (' + newVia + ').'
+        detail: `${token.responsible || token.vehicleType} reubicado a ${token.zoneLabel} (${newVia}).`
       });
     }
-    
+
     if (token.type === 'crew') {
       token.responsible = respInput.value.trim() || token.responsible;
-      token.company = compSelect.value;
+      token.company = compSelect.value.trim();
       token.radio = radioInput.value.trim() || token.radio;
       token.count = parseInt(countInput.value, 10) || token.count;
-      token.timeIn = timeInInput.value.trim() || token.timeIn;
+      if (!token.pendingStart) token.timeIn = timeInInput.value.trim() || token.timeIn;
       token.timeOut = timeOutInput.value.trim() || token.timeOut;
       token.notes = notesInput.value.trim() || token.notes;
     } else {
       token.vehicleType = respInput.value.trim() || token.vehicleType;
-      token.company = compSelect.value;
+      token.company = compSelect.value.trim();
       token.radio = radioInput.value.trim() || token.radio;
-      token.timeIn = timeInInput.value.trim() || token.timeIn;
+      if (!token.pendingStart) token.timeIn = timeInInput.value.trim() || token.timeIn;
       token.timeOut = timeOutInput.value.trim() || token.timeOut;
       token.notes = notesInput.value.trim() || token.notes;
     }
     
+    for (const item of grupo) item.protectedWorkZone = protectedZone.value.trim();
     propagarEdicionGrupo(token);
     card.style.display = 'none';
     playSound('coin');
@@ -753,6 +748,11 @@ function initQuickEditCard() {
     showToast('✔ Trabajo guardado y actualizado en ' + token.zoneLabel + ' (' + token.via + ').', 'success');
   });
   
+  document.getElementById('quickcard-btn-vaf-stop').onclick = () => {
+    const item = appState.selectedTokenForQuickEdit;
+    if (item && cambiarEstadoVehiculoVP(item.id)) card.style.display = 'none';
+  };
+
   if (btnSafeZone) {
     btnSafeZone.addEventListener('click', () => {
       if (!appState.selectedTokenForQuickEdit) return;
@@ -767,7 +767,7 @@ function initQuickEditCard() {
     const curTime = new Date().toLocaleTimeString('es-PE', { hour12: false, hour: '2-digit', minute: '2-digit' });
     const finalTimeOut = timeOutInput.value.trim() || curTime;
     
-    concludeWorkJob(token.id, finalTimeOut, notesInput.value.trim() || token.notes);
+    filaConcluir(token.id, finalTimeOut, notesInput.value.trim());
     card.style.display = 'none';
   });
   
@@ -796,8 +796,12 @@ function openQuickEditForToken(token, clientX, clientY) {
   const timeInInput = document.getElementById('quickcard-timein');
   const timeOutInput = document.getElementById('quickcard-timeout');
   const notesInput = document.getElementById('quickcard-notes');
+  const protectedZone = document.getElementById('quickcard-protected-zone');
   const zonesDesc = document.getElementById('quickcard-zones-desc');
   const btnSafeZone = document.getElementById('quickcard-btn-safezone');
+  const btnStop = document.getElementById('quickcard-btn-vaf-stop');
+  btnStop.hidden = token.type !== 'vehicle' || !!token.pendingStart;
+  btnStop.textContent = token.vehicleStopped ? 'Reanudar VAF' : 'Detener VAF';
   
   const curTime = new Date().toLocaleTimeString('es-PE', { hour12: false, hour: '2-digit', minute: '2-digit' });
   
@@ -823,9 +827,11 @@ function openQuickEditForToken(token, clientX, clientY) {
     if (btnSafeZone) btnSafeZone.style.display = 'none';
   }
   
-  timeInInput.value = token.timeIn || curTime;
+  timeInInput.disabled = !!token.pendingStart;
+  timeInInput.value = token.pendingStart ? '' : token.timeIn || curTime;
   timeOutInput.value = token.timeOut || curTime;
   notesInput.value = token.notes || '';
+  protectedZone.value = token.protectedWorkZone || '';
   zonesDesc.value = token.zoneLabel || 'Zona asignada';
   
   const viaSelect = document.getElementById('quickcard-via');
@@ -1010,39 +1016,71 @@ function showTokenContextMenu(token, clientX, clientY) {
 // ------------------------------------------------------------------------------
 // 14. POPOVER DE MÚLTIPLES CUADRILLAS A PIE
 // ------------------------------------------------------------------------------
-function showMultiCrewPopover(crews, clientX, clientY) {
+function showMultiCrewPopover(crews, trigger) {
   const popover = document.getElementById('multicrew-popover');
   const title = document.getElementById('popover-title');
   const body = document.getElementById('popover-body');
-  
-  title.textContent = `Coexistencia de Personal (${crews[0].via}): ${crews.length} Cuadrillas`;
-  body.innerHTML = '';
-  
-  crews.forEach((c, idx) => {
-    const item = document.createElement('div');
-    item.className = 'popover-crew-item';
-    item.innerHTML = `
-      <div style="display:flex; justify-content:space-between;">
-        <strong>#${idx + 1} ${c.responsible} (${c.count || '?'} pers)</strong>
-        <span style="color:#38bdf8; font-weight:bold;">Radio: ${c.radio}</span>
-      </div>
-      <div>Empresa: ${c.company} | Ingreso: ${c.timeIn}</div>
-      <div style="margin-top:6px; display:flex; gap:6px;">
-        <button class="btn-table-action" onclick="focusEntityOnMap('${c.id}')">Centrar</button>
-        <button class="btn-table-action btn-move-action" onclick="moveEntityFromTable('${c.id}', event)">📍 Mover</button>
-        <button class="btn-table-action btn-safe-zone" onclick="toggleSafeZone('${c.id}')">${c.inSafeZone ? 'A Vía' : 'Andén'}</button>
-        <button class="btn-table-action" onclick="concludeWorkJob('${c.id}')">Concluir</button>
-        <button class="btn-table-action danger" onclick="removeCrew('${c.id}')">Despejar</button>
-      </div>
-    `;
-    body.appendChild(item);
-  });
-  
-  popover.style.left = `${Math.min(clientX, window.innerWidth - 320)}px`;
-  popover.style.top = `${Math.min(clientY, window.innerHeight - 250)}px`;
-  popover.style.display = 'block';
-  
-  document.getElementById('popover-close').onclick = () => {
-    popover.style.display = 'none';
+  const close = document.getElementById('popover-close');
+  const cerrar = () => {
+    popover.hidden = true;
+    if (trigger.isConnected) trigger.focus();
   };
+
+  title.textContent = `${crews.length} cuadrillas · ${crews[0].via}`;
+  body.replaceChildren();
+  const ordenadas = [...crews].sort((a, b) =>
+    (a.responsible || '').localeCompare(b.responsible || '', 'es') ||
+    (a.ot || '').localeCompare(b.ot || '', 'es', { numeric: true }));
+
+  for (const crew of ordenadas) {
+    const item = document.createElement('details');
+    item.name = 'cuadrillas-del-tramo';
+    item.className = 'popover-crew-item';
+    const summary = document.createElement('summary');
+    const nombre = document.createElement('strong');
+    const estado = document.createElement('span');
+    nombre.textContent = crew.responsible || 'Cuadrilla';
+    estado.textContent = crew.pendingStart ? 'En espera' : crew.inSafeZone ? 'Andén seguro' : 'En vía';
+    estado.dataset.estado = crew.pendingStart ? 'espera' : crew.inSafeZone ? 'seguro' : 'via';
+    const datos = document.createElement('small');
+    datos.textContent = [crew.ot, crew.count ? `${crew.count} pers.` : '', crew.radio && `Radio ${crew.radio}`].filter(Boolean).join(' · ');
+    summary.append(nombre, estado, datos);
+
+    const acciones = document.createElement('div');
+    acciones.className = 'popover-crew-actions';
+    const opciones = [
+      ['Centrar', () => focusEntityOnMap(crew.id)],
+      ['Mover', () => moveEntityFromTable(crew.id, null)],
+      [crew.inSafeZone ? 'A vía' : 'Andén', () => toggleSafeZone(crew.id)],
+      ['Concluir', () => filaConcluir(crew.id)],
+      ['Despejar', () => removeCrew(crew.id), 'danger']
+    ];
+    if (crew.pendingStart) opciones.unshift(['Iniciar actividad', () => iniciarActividadVP(crew.id)]);
+    for (const [etiqueta, accion, clase] of opciones) {
+      const boton = document.createElement('button');
+      boton.type = 'button';
+      boton.className = clase ? `btn-table-action ${clase}` : 'btn-table-action';
+      boton.textContent = etiqueta;
+      boton.onclick = () => { cerrar(); accion(); };
+      acciones.append(boton);
+    }
+    item.append(summary, acciones);
+    body.append(item);
+  }
+
+  popover.hidden = false;
+  body.scrollTop = 0;
+  const ancla = trigger.getBoundingClientRect();
+  const margen = 10;
+  const { offsetWidth: ancho, offsetHeight: alto } = popover;
+  const lateral = ancla.right + margen + ancho <= window.innerWidth ? ancla.right + margen : ancla.left - ancho - margen;
+  const izquierda = Math.max(margen, Math.min(lateral, window.innerWidth - ancho - margen));
+  const arriba = Math.max(margen, Math.min(ancla.top, window.innerHeight - alto - margen));
+  popover.style.left = `${izquierda}px`;
+  popover.style.top = `${arriba}px`;
+  close.onclick = cerrar;
+  popover.onkeydown = event => {
+    if (event.key === 'Escape') { event.stopPropagation(); cerrar(); }
+  };
+  close.focus();
 }

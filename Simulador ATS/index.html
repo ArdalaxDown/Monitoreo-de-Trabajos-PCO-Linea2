@@ -2,12 +2,12 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Simulador ATS — Monitoreo de Trabajos en Vía Principal | OCIR Línea 2</title>
-  <link rel="stylesheet" href="css/base.css?v=20261114_01">
-  <link rel="stylesheet" href="css/track-svg.css?v=20261124_01">
-  <link rel="stylesheet" href="css/sprites-animations.css?v=20261117_07">
-  <link rel="stylesheet" href="css/modals-dock.css?v=20261114_01">
+  <link rel="stylesheet" href="css/base.css?v=20261203_interfaz">
+  <link rel="stylesheet" href="css/track-svg.css?v=20261203_interfaz">
+  <link rel="stylesheet" href="css/sprites-animations.css?v=20261126_arcade_blender">
+  <link rel="stylesheet" href="css/modals-dock.css?v=20261203_bitacora_estados">
 
 </head>
 <body class="vp-page">
@@ -19,8 +19,8 @@
     <div class="brand-section">
       <div class="brand-badge">L2</div>
       <div class="brand-title">
-        <h1>SISTEMA ATS — MONITOREO DE VÍA PRINCIPAL (VP)</h1>
-        <span>SUPERVISIÓN DE TRABAJOS Y MANIOBRAS — PCO / OCIR METRO DE LIMA</span>
+        <h1>Vía Principal</h1>
+        <span>Monitoreo ATS · PCO / OCIR</span>
       </div>
     </div>
 
@@ -70,14 +70,13 @@
        ========================================================================== -->
   <nav id="monopoly-toolbar">
     <div class="toolbar-group">
-      <span class="toolbar-label">Fichas de Asignación:</span>
 
       <!-- Ficha Pegman Cuadrilla a Pie -->
       <div class="pegman-chip chip-crew" id="chip-crew" draggable="false" ondragstart="return false;" title="¡Arrastra a la vía para asignar cuadrilla!">
         <div class="pegman-icon-box">👷</div>
         <div class="pegman-text">
-          <strong>Personal a Pie <span class="drag-hint-badge">Arrastra a la Vía</span></strong>
-          <span>Arrastra por la vía para cubrir uno o más tramos contiguos</span>
+          <strong>Personal a Pie</strong>
+          <span>Arrastra al tramo de trabajo</span>
         </div>
       </div>
 
@@ -85,8 +84,8 @@
       <div class="pegman-chip chip-vehicle" id="chip-vehicle" draggable="false" ondragstart="return false;" title="¡Arrastra con click izquierdo hacia la vía para maniobra!">
         <div class="pegman-icon-box">🚜</div>
         <div class="pegman-text">
-          <strong>Vehículo Auxiliar <span class="drag-hint-badge">Arrastra a la Vía</span></strong>
-          <span>Dresina / Bivial (Incompatible con personal)</span>
+          <strong>Vehículo Auxiliar</strong>
+          <span>Arrastra al tramo de maniobra</span>
         </div>
       </div>
     </div>
@@ -107,9 +106,10 @@
 
       <!-- Acceso a Patio Taller Santa Anita (PTSA) en ventana/pestaña independiente -->
       <a href="ptsa.html" target="_blank" class="action-btn" id="btn-open-ptsa-tab" title="Abrir Plano Esquemático SCADA y Gestión de Trabajos de Patio Taller Santa Anita (PTSA) en pestaña nueva">
-        <span>🏭</span> Patio Taller (PTSA) ↗
+        <span>🏭</span> Patio Taller ↗
       </a>
 
+      <button type="button" class="action-btn" id="btn-toggle-dock" aria-controls="bottom-dock" aria-expanded="false">▤ Bitácora</button>
       <button class="action-btn" id="btn-clear-all" title="Despejar todas las cuadrillas y vehículos en vía">
         <span>🧹</span> Despejar Vía
       </button>
@@ -782,6 +782,7 @@
         <g id="easter-hotspots-layer"></g>
 
         <!-- Capa Dinámica de Entidades (Cuadrillas y Vehículos Estáticos en Vía) -->
+        <g id="other-map-work" pointer-events="none" aria-label="Trabajos en ramales registrados desde el otro mapa"></g>
         <g id="dynamic-entities-layer"></g>
 
         <!-- Capa de Badges de Múltiples Cuadrillas Coexistiendo -->
@@ -832,17 +833,8 @@
       </div>
 
       <div class="quickcard-field">
-        <label>Empresa / Disciplina</label>
-        <select id="quickcard-company">
-          <option value="Mantenimiento de Vía">Mantenimiento de Vía</option>
-          <option value="Catenaria y Energía">Catenaria y Energía</option>
-          <option value="Señalización ATS/CBI">Señalización ATS/CBI</option>
-          <option value="Telecomunicaciones">Telecomunicaciones</option>
-          <option value="Sistemas de Estación">Sistemas de Estación</option>
-          <option value="Obras Civiles">Obras Civiles</option>
-          <option value="Consorcio Constructor">Consorcio Constructor</option>
-          <option value="Hitachi Rail STS">Hitachi Rail STS</option>
-        </select>
+        <label for="quickcard-company">Empresa / Disciplina</label>
+        <input type="text" id="quickcard-company" placeholder="Nombre de la empresa">
       </div>
 
       <div class="quickcard-row">
@@ -900,12 +892,18 @@
       </div>
 
       <div class="quickcard-field">
+        <label for="quickcard-protected-zone">Zona de trabajo protegida</label>
+        <input type="text" id="quickcard-protected-zone" placeholder="Describe el área protegida">
+      </div>
+
+      <div class="quickcard-field">
         <label>Observaciones / Detalle de Trabajo</label>
         <input type="text" id="quickcard-notes" placeholder="Ej. Inspección de vía y fijaciones">
       </div>
 
       <div class="quickcard-actions">
         <button class="btn-table-action btn-save-action" id="quickcard-btn-save">Guardar</button>
+        <button type="button" class="btn-table-action" id="quickcard-btn-vaf-stop" hidden>Detener VAF</button>
         <button class="btn-table-action btn-safe-zone" id="quickcard-btn-safezone" title="Mover cuadrilla a andén / zona segura para permitir paso de vehículo">🛡️ Zona Segura</button>
         <button class="btn-table-action btn-finish-action" id="quickcard-btn-finish" title="Concluir trabajo y archivar en pestaña de Terminados">✔ Concluir</button>
         <button class="btn-table-action danger" id="quickcard-btn-del" title="Despejar vía">Despejar</button>
@@ -916,32 +914,34 @@
   <!-- ==========================================================================
        5. PANEL INFERIOR: BITÁCORA ACTIVA DE TRABAJOS EN VÍA (DOCK OCIR)
        ========================================================================== -->
-  <footer id="bottom-dock">
+  <aside id="bottom-dock" class="work-dock-lateral" aria-label="Bitácora de trabajos" hidden>
     <div class="dock-header">
-      <div class="dock-tabs">
-        <div class="dock-tab active" data-tab="all">
-          Todos los Trabajos <span class="dock-counter-badge" id="badge-tab-all">0</span>
-        </div>
-        <div class="dock-tab" data-tab="crews">
-          Cuadrillas a Pie <span class="dock-counter-badge" id="badge-tab-crews">0</span>
-        </div>
-        <div class="dock-tab" data-tab="vehicles">
-          Vehículos Auxiliares <span class="dock-counter-badge" id="badge-tab-vehicles">0</span>
-        </div>
-        <div class="dock-tab" data-tab="completed">
-          Trabajos Terminados <span class="dock-counter-badge completed-badge" id="badge-tab-completed">0</span>
-        </div>
+      <div class="work-dock-heading">
+        <h2>Bitácora de trabajos</h2>
+        <button type="button" class="action-btn" id="btn-close-dock" aria-label="Cerrar bitácora">Cerrar</button>
+      </div>
+      <div class="dock-tabs" aria-label="Estado de los trabajos">
+        <button type="button" class="dock-tab active" data-tab="active" aria-pressed="true">
+          En curso <span class="dock-counter-badge" id="badge-tab-active">0</span>
+        </button>
+        <button type="button" class="dock-tab" data-tab="imported" aria-pressed="false">
+          Importadas <span class="dock-counter-badge" id="badge-tab-imported">0</span>
+        </button>
+        <button type="button" class="dock-tab" data-tab="completed" aria-pressed="false">
+          Terminadas <span class="dock-counter-badge completed-badge" id="badge-tab-completed">0</span>
+        </button>
       </div>
 
-      <div style="display:flex; align-items:center; gap:12px;">
-        <button id="btn-toggle-dock" title="Colapsar o expandir bitácora para maximizar el plano de vía">▼ Ocultar Bitácora</button>
+      <div class="work-dock-filters">
         <div class="dock-search-box">
           <span>🔍</span>
-          <input type="text" id="dock-search-input" placeholder="Buscar responsable, radio, vía...">
+          <input type="text" id="dock-search-input" aria-label="Buscar en la bitácora" placeholder="Buscar responsable, radio, vía...">
         </div>
-        <div style="font-size:11px; color:#94a3b8;">
-          Haz clic en una fila para <strong style="color:#38bdf8;">centrar en mapa</strong> o editar
-        </div>
+        <select id="dock-type-filter" aria-label="Filtrar por tipo de trabajo">
+          <option value="">Todos los tipos</option>
+          <option value="crew">Cuadrillas</option>
+          <option value="vehicle">Vehículos</option>
+        </select>
       </div>
     </div>
 
@@ -949,18 +949,18 @@
       <table class="work-table" id="work-table">
         <thead>
           <tr>
+            <th>Acciones</th>
             <th>Tipo</th>
             <th>ID / Responsable</th>
+            <th>Estado</th>
+            <th>Hora Inicio</th>
             <th>Permiso</th>
             <th>Empresa / Disciplina</th>
             <th>Vía</th>
             <th>Tramos Cubiertos</th>
             <th>Radio TETRA</th>
             <th>Personal</th>
-            <th>Estado</th>
-            <th>Hora Ingreso</th>
             <th>Hora Salida</th>
-            <th>Acciones</th>
           </tr>
         </thead>
         <tbody id="work-table-body">
@@ -968,7 +968,7 @@
         </tbody>
       </table>
     </div>
-  </footer>
+  </aside>
 
     <!-- ==========================================================================
        MODAL: GESTIÓN DE CATENARIA Y ENERGÍA 1500V DC (SUBESTACIONES LÍNEA 2)
@@ -1050,15 +1050,17 @@
         <p class="spco-help">
           Copia desde Excel las columnas con encabezados (EMPRESA CONTRATISTA, ORDEN DE TRABAJO, RESPONSABLE DEL TRABAJO,
           COMENTARIOS DEL PCO, RADIO TETRA y, si existe, USO DE VAF / TREN) y pégalas aquí.
-          <br>El tramo se toma del <b>comentario del PCO</b>: <code>E20-E21 via 2</code> · <code>PV20 - E24</code> · <code>E21-E20</code> · <code>PTSA ...</code>
+          <br>Bloque SPCO: <code>UBICACIÓN: D2 | N PERSONAS: 5 | VAF NÚMERO: NO | OBS: retiro de pértiga</code>
+          <br>En VAF NÚMERO escribe la unidad o el tipo de vehículo (por ejemplo 112, Bivial o Manlift). Usa NO o déjalo vacío para trabajos a pie. En OBS puedes indicar ZONA SEGURA o SIN INGRESO A VÍA. Para Patio Taller usa TK1 a TK5, TestTrack o ZM.
+          <br>También se aceptan comentarios anteriores como <code>E20-E21 via 2</code> o <code>PV20 - E24</code>.
           <br>Sin vía = ambas vías. Con "via 1" o "via 2" = solo esa vía.
           <br>Vehículo si aparece VAF, DRESINA, UNIMON, BIVIAL, LOCOMOTORA, etc. Si no aparece ninguna, es a pie.
         </p>
-        <textarea id="spco-input" class="spco-input" placeholder="Pega aquí los datos copiados desde Excel (con encabezados)"></textarea>
+        <textarea id="spco-input" class="spco-input" aria-label="Datos de Excel con encabezados" placeholder="Pega aquí los datos copiados desde Excel (con encabezados)"></textarea>
 
         <div class="spco-actions">
           <button type="button" class="action-btn btn-primary" id="spco-process">Procesar y verificar</button>
-          <button type="button" class="action-btn" id="spco-clear">Limpiar</button>
+          <button type="button" class="action-btn" id="spco-clear">Limpiar texto</button>
         </div>
 
         <div id="spco-alert" class="spco-alert" hidden></div>
@@ -1067,7 +1069,7 @@
       </div>
 
       <div class="modal-footer">
-        <button type="button" class="action-btn btn-primary" id="spco-import" disabled>Importar al simulador</button>
+        <button type="button" class="action-btn btn-primary" id="spco-import" disabled>Importar seleccionados</button>
         <button type="button" class="action-btn" data-close="modal-import-spco">Cerrar</button>
       </div>
     </div>
@@ -1086,8 +1088,10 @@
         <p id="group-scope-text" style="font-size:12px; color:#94a3b8; line-height:1.5;"></p>
       </div>
       <div class="modal-footer">
-        <button type="button" class="action-btn btn-primary" id="gs-v1" hidden>Solo V1</button>
-        <button type="button" class="action-btn btn-primary" id="gs-v2" hidden>Solo V2</button>
+        <button type="button" class="action-btn btn-primary" id="gs-ambas" hidden>Ambas vías</button>
+        <button type="button" class="action-btn btn-primary" id="gs-todas" hidden>Todo el trabajo</button>
+        <button type="button" class="action-btn" id="gs-v1" hidden>Vía 1</button>
+        <button type="button" class="action-btn" id="gs-v2" hidden>Vía 2</button>
         <button type="button" class="action-btn" id="gs-d1" hidden>D1</button>
         <button type="button" class="action-btn" id="gs-d2" hidden>D2</button>
         <button type="button" class="action-btn" data-close="modal-group-scope">Cancelar</button>
@@ -1291,10 +1295,13 @@
   </div>
 
   <!-- Popover Flotante de Múltiples Cuadrillas Coexistiendo -->
-  <div id="multicrew-popover">
-    <h4><span id="popover-title">Zona Compartida</span> <span style="font-size:10px; cursor:pointer;" id="popover-close">✕</span></h4>
+  <section id="multicrew-popover" aria-labelledby="popover-title" hidden>
+    <header>
+      <h2 id="popover-title">Cuadrillas del tramo</h2>
+      <button type="button" id="popover-close" class="action-btn" aria-label="Cerrar lista de cuadrillas">×</button>
+    </header>
     <div id="popover-body"></div>
-  </div>
+  </section>
 
   <!-- ==========================================================================
        MENÚ CONTEXTUAL PARA TOKENS EN VISTA DE VÍA (VP)
@@ -1326,14 +1333,16 @@
   <div id="toast-container"></div>
 
   <!-- Script Principal del Simulador -->
-  <script src="js/vp/config-topology.js?v=20261114_01"></script>
-  <script src="js/vp/safety-interlocking.js?v=20261114_01"></script>
-  <script src="js/vp/audio-arcade.js?v=20261114_02"></script>
-  <script src="js/vp/sprites-catalog.js?v=20261124_02"></script>
-  <script src="js/vp/render-map.js?v=20261124_01"></script>
-  <script src="js/vp/drag-interactions.js?v=20261124_01"></script>
-  <script src="js/vp/animation-engine.js?v=20261117_07"></script>
-  <script src="js/vp/dock-reports.js?v=20261124_01"></script>
-  <script src="js/vp/importador-spco.js?v=20261118_03"></script>
+  <script src="js/shared/branch-work.js?v=20261203_bitacora_estados"></script>
+  <script src="js/shared/crew-actions.js?v=20261203_spritecast"></script>
+  <script src="js/vp/config-topology.js?v=20261203_bitacora_estados"></script>
+  <script src="js/vp/safety-interlocking.js?v=20261203_bitacora_estados"></script>
+  <script src="js/vp/audio-arcade.js?v=20261125_05"></script>
+  <script src="js/vp/sprites-catalog.js?v=20261203_inicio"></script>
+  <script src="js/vp/render-map.js?v=20261203_bitacora_estados"></script>
+  <script src="js/vp/drag-interactions.js?v=20261203_zona_protegida"></script>
+  <script src="js/vp/animation-engine.js?v=20261203_vaf_detenida"></script>
+  <script src="js/vp/dock-reports.js?v=20261203_zona_protegida"></script>
+  <script src="js/vp/importador-spco.js?v=20261203_limpiar_pendientes"></script>
 </body>
 </html>

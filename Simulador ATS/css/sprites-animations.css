@@ -890,47 +890,17 @@ body.is-dragging-token #easter-hotspots-layer {
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.9));
 }
 
-/* ==========================================================================
-   20. EMOTES RETRO ANIMADOS DURANTE FAENA (DRAGON BALL, POKÉMON, PACMAN, NAVIDAD)
-   ========================================================================== */
-.crew-retro-bubble {
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.8));
-  animation: bubblePopIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-  transform-origin: center bottom;
+/* Acciones de cuadrilla y utilería prerenderizadas en Blender. */
+.crew-acting > :not(.crew-action) { visibility: hidden; }
+.crew-action, .arcade-action-preview { pointer-events: none; }
+.crew-action-sheet { animation: ats-action-frames var(--action-duration) steps(var(--action-frames), end) both; }
+@keyframes ats-action-frames {
+  to { transform: translateX(var(--action-travel)); }
 }
-
-@keyframes bubblePopIn {
-  0% { transform: scale(0) translateY(10px); opacity: 0; }
-  100% { transform: scale(1) translateY(0); opacity: 1; }
-}
-
-/* Esfera Ki de Dragon Ball */
-.ki-sphere-burst {
-  animation: kiPulsate 0.25s infinite alternate ease-in-out;
-  transform-origin: center;
-}
-@keyframes kiPulsate {
-  0% { r: 6px; fill: #facc15; filter: drop-shadow(0 0 8px #facc15); }
-  100% { r: 10px; fill: #ffffff; filter: drop-shadow(0 0 18px #f59e0b) drop-shadow(0 0 28px #ef4444); }
-}
-
-/* Pacman animado comiendo bolitas */
-.pacman-mouth {
-  animation: pacmanChomp 0.28s infinite alternate ease-in-out;
-  transform-origin: 0px 0px;
-}
-@keyframes pacmanChomp {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(-35deg); }
-}
-
-/* Rayo Pikachu */
-.pikachu-spark-bolt {
-  animation: pikaFlash 0.15s infinite alternate steps(2, start);
-}
-@keyframes pikaFlash {
-  0% { opacity: 0.3; stroke: #ca8a04; }
-  100% { opacity: 1; stroke: #ffffff; filter: drop-shadow(0 0 8px #facc15); }
+.arcade-action-preview { display: block; width: 100%; height: 84px; margin-block: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .crew-acting > :not(.crew-action) { visibility: visible; }
+  .crew-action, .arcade-action-preview { display: none; }
 }
 
 /* Luces Navideñas en Vehículos Auxiliares */

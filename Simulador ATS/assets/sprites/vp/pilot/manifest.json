@@ -160,114 +160,894 @@
     "technical_checks_passed": true,
     "assets": {
       "crew-m0-atlas.png": {
-        "file": "../familias/crew-m0-atlas.png",
+        "file": "../trellis2-tareas/crew-0-atlas.webp",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 8
+        },
         "content_bounds_px": [
-          42,
-          16,
-          104,
-          107
+          43,
+          12,
+          95,
+          110
         ],
-        "bytes": 123654,
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ],
+            "fps": 8,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 194566,
         "bakedAccessories": false
       },
       "crew-m1-atlas.png": {
-        "file": "../familias/crew-m1-atlas.png",
+        "file": "../trellis2-tareas/crew-1-atlas.webp",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 8
+        },
         "content_bounds_px": [
-          42,
-          16,
-          104,
-          107
+          43,
+          12,
+          95,
+          110
         ],
-        "bytes": 136609,
-        "bakedAccessories": true
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ],
+            "fps": 8,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 200364,
+        "bakedAccessories": false
       },
       "crew-m2-atlas.png": {
-        "file": "../familias/crew-m2-atlas.png",
+        "file": "../trellis2-tareas/crew-2-atlas.webp",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 8
+        },
         "content_bounds_px": [
-          42,
-          16,
-          104,
-          107
+          43,
+          12,
+          95,
+          110
         ],
-        "bytes": 141266,
-        "bakedAccessories": true
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ],
+            "fps": 8,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 198818,
+        "bakedAccessories": false
       },
       "crew-m3-atlas.png": {
-        "file": "../familias/crew-m3-atlas.png",
+        "file": "../trellis2-tareas/crew-3-atlas.webp",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 8
+        },
         "content_bounds_px": [
-          42,
-          16,
-          104,
-          107
+          43,
+          12,
+          95,
+          110
         ],
-        "bytes": 139096,
-        "bakedAccessories": true
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ],
+            "fps": 8,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 202164,
+        "bakedAccessories": false
       },
       "crew-m4-atlas.png": {
-        "file": "../familias/crew-m4-atlas.png",
+        "file": "../trellis2-tareas/crew-4-atlas.webp",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 8
+        },
         "content_bounds_px": [
-          42,
-          16,
-          104,
-          107
+          43,
+          12,
+          95,
+          110
         ],
-        "bytes": 141773,
-        "bakedAccessories": true
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ],
+            "fps": 8,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 200190,
+        "bakedAccessories": false
       },
       "crew-m5-atlas.png": {
-        "file": "../familias/crew-m5-atlas.png",
+        "file": "../trellis2-tareas/crew-5-atlas.webp",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 8
+        },
         "content_bounds_px": [
-          41,
-          16,
-          104,
-          107
+          43,
+          12,
+          95,
+          110
         ],
-        "bytes": 140867,
-        "bakedAccessories": true
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ],
+            "fps": 8,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 203970,
+        "bakedAccessories": false
       },
       "crew-m6-atlas.png": {
-        "file": "../familias/crew-m6-atlas.png",
+        "file": "../trellis2-tareas/crew-6-atlas.webp",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 8
+        },
         "content_bounds_px": [
-          42,
-          16,
-          104,
-          107
+          43,
+          12,
+          95,
+          110
         ],
-        "bytes": 139182,
-        "bakedAccessories": true
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ],
+            "fps": 8,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 200348,
+        "bakedAccessories": false
       },
       "crew-m7-atlas.png": {
-        "file": "../familias/crew-m7-atlas.png",
+        "file": "../trellis2-tareas/crew-7-atlas.webp",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 8
+        },
         "content_bounds_px": [
-          42,
-          16,
-          111,
-          107
+          43,
+          12,
+          95,
+          110
         ],
-        "bytes": 162253,
-        "bakedAccessories": true
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ],
+            "fps": 8,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 199826,
+        "bakedAccessories": false
       },
       "crew-m8-atlas.png": {
-        "file": "../familias/crew-m8-atlas.png",
+        "file": "../trellis2-tareas/crew-8-atlas.webp",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 8
+        },
         "content_bounds_px": [
-          42,
-          16,
-          104,
-          107
+          43,
+          12,
+          95,
+          110
         ],
-        "bytes": 142013,
-        "bakedAccessories": true
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ],
+            "fps": 8,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 202846,
+        "bakedAccessories": false
       },
       "crew-m9-atlas.png": {
-        "file": "../familias/crew-m9-atlas.png",
+        "file": "../trellis2-tareas/crew-9-atlas.webp",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 8
+        },
         "content_bounds_px": [
-          42,
-          16,
-          104,
-          107
+          43,
+          12,
+          95,
+          110
         ],
-        "bytes": 140292,
-        "bakedAccessories": true
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ],
+            "fps": 8,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 203340,
+        "bakedAccessories": false
       },
       "vehicle-v0-atlas.png": {
         "file": "../familias/vehicle-v0-atlas.png",
@@ -377,6 +1157,1010 @@
           154
         ],
         "bytes": 351696,
+        "bakedAccessories": true
+      }
+    },
+    "crew_source_blend": "../../../blender/ats-operario-trellis2-animado.blend",
+    "crew_reference": "../../../blender/referencia-operario-anime.png",
+    "crew_provenance": "Concepto original generado con ImageGen. Geometría, fotogramas y colores creados en Blender para ATS.",
+    "crew_generation": {
+      "source": "referencia-operario-anime.png",
+      "method": "Reconstrucción TRELLIS.2 en ComfyUI local y animación en Blender",
+      "pipeline": "operario-trellis2-api.json",
+      "motion_source": {
+        "repository": "https://github.com/Sunghwan0112/spritecast",
+        "revision": "a43070964f5e82487130b9e9fc7bc4ff1ebf6a76",
+        "library": "Quaternius Universal Animation Library 1 y 2",
+        "license": "CC0-1.0",
+        "adaptation": "Curvas de cadencia y de desplazamiento combinadas con las poses del rig ATS"
+      },
+      "atlas_states": [
+        "walk",
+        "work",
+        "safe"
+      ],
+      "baked_accessories": {
+        "0": "Pisón manual",
+        "1": "Radio de mano",
+        "2": "Soplete",
+        "3": "Lector ultrasónico y sonda",
+        "4": "Pértiga de inspección",
+        "5": "Llave de cambiavías",
+        "6": "Estación sobre trípode",
+        "7": "Carrete de fibra",
+        "8": "Tronzadora",
+        "9": "Conos de balizamiento"
+      }
+    },
+    "roleEquipment": {
+      "1": {
+        "file": "../trellis2-oficios/equipment-1-atlas.webp?v=20261203_spritecast",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 10
+        },
+        "content_bounds_px": [
+          42,
+          13,
+          94,
+          110
+        ],
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55
+            ],
+            "fps": 8,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 259200,
+        "bakedAccessories": true
+      },
+      "9": {
+        "file": "../trellis2-oficios/equipment-9-atlas.webp?v=20261203_spritecast",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 10
+        },
+        "content_bounds_px": [
+          27,
+          13,
+          94,
+          112
+        ],
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55
+            ],
+            "fps": 8,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 269510,
+        "bakedAccessories": true
+      },
+      "0": {
+        "file": "../trellis2-oficios/equipment-0-atlas.webp?v=20261203_spritecast",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 10
+        },
+        "content_bounds_px": [
+          42,
+          13,
+          92,
+          113
+        ],
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55
+            ],
+            "fps": 12,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 255360,
+        "bakedAccessories": true
+      },
+      "2": {
+        "file": "../trellis2-oficios/equipment-2-atlas.webp?v=20261203_spritecast",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 10
+        },
+        "content_bounds_px": [
+          42,
+          13,
+          96,
+          110
+        ],
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55
+            ],
+            "fps": 9,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 252924,
+        "bakedAccessories": true
+      },
+      "3": {
+        "file": "../trellis2-oficios/equipment-3-atlas.webp?v=20261203_spritecast",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 10
+        },
+        "content_bounds_px": [
+          38,
+          13,
+          95,
+          110
+        ],
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55
+            ],
+            "fps": 8,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 257168,
+        "bakedAccessories": true
+      },
+      "4": {
+        "file": "../trellis2-oficios/equipment-4-atlas.webp?v=20261203_spritecast",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 10
+        },
+        "content_bounds_px": [
+          22,
+          13,
+          103,
+          110
+        ],
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55
+            ],
+            "fps": 7,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 267654,
+        "bakedAccessories": true
+      },
+      "5": {
+        "file": "../trellis2-oficios/equipment-5-atlas.webp?v=20261203_spritecast",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 10
+        },
+        "content_bounds_px": [
+          23,
+          13,
+          101,
+          110
+        ],
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55
+            ],
+            "fps": 11,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 267988,
+        "bakedAccessories": true
+      },
+      "6": {
+        "file": "../trellis2-oficios/equipment-6-atlas.webp?v=20261203_spritecast",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 10
+        },
+        "content_bounds_px": [
+          41,
+          13,
+          97,
+          112
+        ],
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55
+            ],
+            "fps": 8,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 269456,
+        "bakedAccessories": true
+      },
+      "7": {
+        "file": "../trellis2-oficios/equipment-7-atlas.webp?v=20261203_spritecast",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 10
+        },
+        "content_bounds_px": [
+          42,
+          13,
+          104,
+          110
+        ],
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55
+            ],
+            "fps": 12,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 256898,
+        "bakedAccessories": true
+      },
+      "8": {
+        "file": "../trellis2-oficios/equipment-8-atlas.webp?v=20261203_spritecast",
+        "format": "webp-rgba",
+        "grid": {
+          "columns": 6,
+          "rows": 10
+        },
+        "content_bounds_px": [
+          42,
+          13,
+          98,
+          110
+        ],
+        "anchor_px": {
+          "x": 64,
+          "y": 109
+        },
+        "states": {
+          "walk": {
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "fps": 24,
+            "loop": true,
+            "distancePerCycle": 6.4
+          },
+          "work": {
+            "frames": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55
+            ],
+            "fps": 13,
+            "loop": true
+          },
+          "safe": {
+            "frames": [
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47
+            ],
+            "fps": 12,
+            "loop": false
+          }
+        },
+        "bytes": 256994,
         "bakedAccessories": true
       }
     }

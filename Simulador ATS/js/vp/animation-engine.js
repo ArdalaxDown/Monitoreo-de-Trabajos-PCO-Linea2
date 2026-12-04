@@ -66,6 +66,7 @@ function initAnimationEngine() {
     // 1. Actualizar animacion de Cuadrillas a pie
     asignarSeguidoresDeGrupo();
     appState.crews.forEach(crew => {
+      if (crew.pendingStart) return;
       const crewVisual = getCrewModel(crew);
       const crewProfile = crewVisual.profile || getCrewVisualProfile(crewVisual.index);
       const minX = (crew.xMin || 100) + 25;
@@ -73,22 +74,22 @@ function initAnimationEngine() {
       const liderGrupo = crew.seguidorDe ? appState.crews.find(c => c.id === crew.seguidorDe) : null;
       if (liderGrupo) copiarEstadoSeguidor(crew, liderGrupo);
 
-      const spriteStateCrew = spritePilotStateForCrew(crew);
       const crewAtlasKey = crewSpriteAtlasKey(crew);
-      if (crewAtlasKey) {
-        if (liderGrupo) {
-          crew._spriteState = liderGrupo._spriteState;
-          crew._spritePhase = liderGrupo._spritePhase;
-          crew._spriteFrame = liderGrupo._spriteFrame;
-        }
-        advanceSpritePilotFrame(crew, crewAtlasKey, spriteStateCrew, dt, !!liderGrupo);
+      const authoredMotion = crewAtlasKey &&
+        window.SPRITE_PILOT.manifest.assets[crewAtlasKey].states.walk?.distancePerCycle;
+      const previousX = crew.x;
+      if (crewAtlasKey && liderGrupo) {
+        crew._spriteState = liderGrupo._spriteState;
+        crew._spritePhase = liderGrupo._spritePhase;
+        crew._spriteFrame = liderGrupo._spriteFrame;
       }
 
       if (crew.inSafeZone) {
         crew.isWorking = false;
+        if (crewAtlasKey) advanceSpritePilotFrame(crew, crewAtlasKey, 'safe', dt, !!liderGrupo);
         const el = document.getElementById(`token-${crew.id}`);
         if (el) {
-          const ySafe = crew.via === "V1" ? 370 : 172;
+          const ySafe = crew.via === "D1" || crew.via === "D2" ? 109 : crew.via === "V1" ? 370 : 172;
           const tSafe = `translate(${crew.x.toFixed(1)}, ${ySafe.toFixed(1)}) scale(${semanticScale.toFixed(3)})`;
           if (el.getAttribute("transform") !== tSafe) el.setAttribute("transform", tSafe);
           
@@ -141,72 +142,13 @@ function initAnimationEngine() {
         curMaxX = 3430;
       }
       
-      if (liderGrupo) {
-        sincronizarBurbujaSeguidor(crew, liderGrupo);
-      } else if (crew.isWorking) {
+      if (!liderGrupo && crew.isWorking) {
         crew.workTimer -= dt;
-        crew.emoteCooldown = (crew.emoteCooldown || (1.5 + Math.random() * 3.5)) - dt;
-        
-        if (crew.emoteCooldown <= 0) {
-          const emotes = ['dbz', 'pokemon', 'pacman', 'xmas'];
-          const chosen = emotes[Math.floor(Math.random() * emotes.length)];
-          crew.activeEmote = chosen;
-          crew.emoteDuration = 2.4;
-          crew.emoteCooldown = 6.0 + Math.random() * 5.5;
-          
-          const bubbleEl = document.getElementById(`retro-bubble-${crew.id}`);
-          const slotEl = document.getElementById(`bubble-slot-${crew.id}`);
-          if (bubbleEl && slotEl) {
-            if (chosen === 'dbz') {
-              slotEl.innerHTML = `
-                <circle cx="0" cy="-6" r="9" fill="#facc15" class="ki-sphere-burst" />
-                <text x="0" y="-3" font-size="8" font-family="monospace" font-weight="900" fill="#ffffff" text-anchor="middle">⚡KI!</text>
-              `;
-            } else if (chosen === 'pokemon') {
-              slotEl.innerHTML = `
-                <text x="-9" y="-2" font-size="12">⚡</text>
-                <circle cx="4" cy="-5" r="7" fill="#facc15" stroke="#ca8a04" stroke-width="0.8" />
-                <text x="4" y="-3" font-size="7" font-weight="900" fill="#000" text-anchor="middle">PIKA</text>
-              `;
-            } else if (chosen === 'pacman') {
-              slotEl.innerHTML = `
-                <g transform="translate(-10, -5)">
-                  <circle cx="0" cy="0" r="7" fill="#facc15" />
-                  <polygon points="0,0 7,-4 7,4" fill="#090d16" class="pacman-mouth" />
-                  <circle cx="10" cy="0" r="1.5" fill="#ffffff" />
-                  <circle cx="15" cy="0" r="1.5" fill="#ffffff" />
-                  <circle cx="20" cy="0" r="1.5" fill="#ffffff" />
-                </g>
-              `;
-            } else if (chosen === 'xmas') {
-              slotEl.innerHTML = `
-                <text x="-5" y="-1" font-size="13" text-anchor="middle">🎅</text>
-                <text x="12" y="2" font-size="10">🎁</text>
-              `;
-            }
-            bubbleEl.style.display = 'block';
-          }
-        }
-        
-        if (crew.emoteDuration > 0) {
-          crew.emoteDuration -= dt;
-          if (crew.emoteDuration <= 0) {
-            const bubbleEl = document.getElementById(`retro-bubble-${crew.id}`);
-            if (bubbleEl) bubbleEl.style.display = 'none';
-          }
-        }
-        
         if (crew.workTimer <= 0) {
           crew.isWorking = false;
           crew.workCountdown = crewProfile.walkSeconds + Math.random() * 1.5;
-          const bubbleEl = document.getElementById(`retro-bubble-${crew.id}`);
-          if (bubbleEl) bubbleEl.style.display = 'none';
         }
-      } else {
-        const bubbleEl = document.getElementById(`retro-bubble-${crew.id}`);
-        if (bubbleEl && bubbleEl.style.display !== 'none') {
-          bubbleEl.style.display = 'none';
-        }
+      } else if (!liderGrupo) {
         crew.x += (crew.speed || 15) * (crew.dir || 1) * dt;
         crew.workCountdown -= dt;
         
@@ -227,6 +169,11 @@ function initAnimationEngine() {
         }
       }
       
+      if (crewAtlasKey) {
+        const walkDistance = Math.abs(crew.x - previousX) / (semanticScale * CREW_VISUAL_SCALE);
+        advanceSpritePilotFrame(crew, crewAtlasKey, spritePilotStateForCrew(crew), dt, !!liderGrupo, walkDistance);
+      }
+
       // --- Suavizado de transiciones caminar <-> trabajar (independiente del framerate).
       // _swing (0..1) actúa de fundido: amortigua piernas y bob al detenerse, sin el
       // salto seco de antes al conmutar isWorking. walkPhase acumula fase con dt, así
@@ -242,6 +189,7 @@ function initAnimationEngine() {
       
       const el = document.getElementById(`token-${crew.id}`);
       if (el) {
+        if (!liderGrupo) CrewArcade.tick(el, timestamp);
         let yBase;
         if (isD1Crew) {
           yBase = 220 - (crew.x - 2920) * (198.0 / 90.0);
@@ -255,14 +203,15 @@ function initAnimationEngine() {
         // pulso leve en faena. Fundido por swing para no dar saltos al conmutar estado.
         const bobWalk = -Math.cos(crew.walkPhase * 2) * crewProfile.bob * swing * AMP_MOVIMIENTO;
         const bobWork = Math.sin(timestamp / (185 + crewVisual.index * 13)) * (0.7 + crewProfile.bob * 0.25) * (1 - swing) * AMP_MOVIMIENTO;
-        el.setAttribute("transform", `translate(${crew.x.toFixed(1)}, ${(yBase + bobWalk + bobWork).toFixed(1)}) scale(${semanticScale.toFixed(3)})`);
+        el.setAttribute("transform", `translate(${crew.x.toFixed(1)}, ${(yBase + (authoredMotion ? 0 : bobWalk + bobWork)).toFixed(1)}) scale(${semanticScale.toFixed(3)})`);
         
         // Squash & stretch de videojuego para dar peso y juego al personaje
         // (el caminar se liga a walkPhase: estira al alzar el cuerpo, comprime al apoyar)
         const visual = el.querySelector(".crew-visual");
         if (visual) {
-          const squashY = 1 + Math.sin(timestamp / (105 + crewVisual.index * 11)) * 0.035 * (1 - swing)
-                        - Math.cos(crew.walkPhase * 2) * 0.035 * swing;
+          const squashY = authoredMotion ? 1
+            : 1 + Math.sin(timestamp / (105 + crewVisual.index * 11)) * 0.035 * (1 - swing)
+                - Math.cos(crew.walkPhase * 2) * 0.035 * swing;
           const squashX = (crew.dir || 1) * (1 / squashY);
           const sx = squashX * CREW_VISUAL_SCALE;
           const sy = squashY * CREW_VISUAL_SCALE;
@@ -366,6 +315,7 @@ function initAnimationEngine() {
     
     // 2. Actualizar animacion de Vehiculos Auxiliares
     appState.vehicles.forEach(veh => {
+      if (veh.pendingStart || veh.vehicleStopped) return;
     const model = getVehicleModel(veh);
       const minX = (veh.xMin || 100) + 45;
       const maxX = (veh.xMax || 300) - 45;

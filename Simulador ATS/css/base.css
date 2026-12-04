@@ -485,3 +485,135 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .action-btn.btn-import-spco {
   border-left: 3px solid var(--accent-amber);
 }
+
+/* Barra de operación compartida entre Vía Principal y Patio Taller */
+body:is(.vp-page, .ptsa-body) {
+  height: 100dvh;
+  --bg-app: #080e17;
+  --bg-panel: #0e1724;
+  --bg-card: #152233;
+  --bg-elevated: #20334a;
+  --border-subtle: #293c54;
+  --text-muted: #aabacf;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+}
+
+:is(.vp-page, .ptsa-body) #sys-header {
+  min-height: 64px;
+  height: auto;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  padding: 9px clamp(10px, 1.5vw, 20px);
+  box-shadow: none;
+}
+
+:is(.vp-page, .ptsa-body) .brand-section { gap: 11px; min-width: 0; }
+:is(.vp-page, .ptsa-body) .brand-badge {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 38px;
+  padding: 0;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  letter-spacing: 0;
+}
+:is(.vp-page, .ptsa-body) .brand-title h1 {
+  font-size: clamp(17px, 1.55vw, 24px);
+  line-height: 1.12;
+  letter-spacing: -.025em;
+  text-transform: none;
+}
+:is(.vp-page, .ptsa-body) .brand-title span { margin-top: 3px; letter-spacing: .02em; font-size: 11px; }
+:is(.vp-page, .ptsa-body) .header-telemetry { gap: 6px; flex-wrap: wrap; }
+:is(.vp-page, .ptsa-body) .telemetry-card {
+  padding: 0 10px;
+  gap: 7px;
+  height: 38px;
+  background: #121e2e;
+}
+.telemetry-card .card-info strong { color: #e6f4ff; line-height: 1.15; }
+.telemetry-card .card-info label { letter-spacing: .02em; text-transform: none; font-size: 10px; }
+:is(.vp-page, .ptsa-body) #clock-display { letter-spacing: .04em; background: #111e2c; color: #d6f2ff; border-color: #324a61; }
+:is(.vp-page, .ptsa-body) .system-vitality-badge { padding-inline: 7px; }
+:is(.vp-page, .ptsa-body) .vitality-text { font-size: 9px; }
+
+:is(.vp-page, .ptsa-body) #monopoly-toolbar {
+  height: auto;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 8px clamp(10px, 1.5vw, 20px);
+  min-width: 0;
+  overflow: visible;
+  box-shadow: none;
+}
+:is(.vp-page, .ptsa-body) #monopoly-toolbar .toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  gap: 6px;
+}
+:is(.vp-page, .ptsa-body) #monopoly-toolbar .pegman-chip {
+  min-width: 0;
+  height: 42px;
+  padding: 4px 10px;
+  border-left-width: 2px;
+  gap: 8px;
+}
+.pegman-text strong { display: block; }
+.pegman-icon-box { flex: 0 0 30px; height: 30px; width: 30px; }
+.pegman-text > span { font-size: 10px; line-height: 1.25; }
+:is(.vp-page, .ptsa-body) .action-btn {
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  font: 650 12px / 1.2 var(--font-sans);
+  text-transform: none;
+  letter-spacing: 0;
+}
+:is(.vp-page, .ptsa-body) .action-btn:disabled {
+  opacity: .55;
+  cursor: default;
+  transform: none;
+}
+:is(.vp-page, .ptsa-body) :is(#btn-open-spco-import, .modal-footer .btn-primary) {
+  background: #b8ebff;
+  color: #092236;
+  border: 1px solid #78cbe9;
+}
+:is(.vp-page, .ptsa-body) :is(#btn-open-spco-import, .modal-footer .btn-primary):hover:not(:disabled) {
+  background: #dcf5ff;
+  color: #071c2c;
+}
+:is(.vp-page, .ptsa-body) #btn-clear-all { color: #f6b3ad; border-color: #633a40; background: #241721; }
+:is(.vp-page, .ptsa-body) #btn-clear-all:hover { background: #45202b; border-color: #ef7a74; }
+
+@media (max-width: 700px) {
+  :is(.vp-page, .ptsa-body) #sys-header { gap: 7px; }
+  :is(.vp-page, .ptsa-body) .header-telemetry {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: visible;
+    width: 100%;
+  }
+  :is(.vp-page, .ptsa-body) .header-telemetry > * { min-width: 0; justify-content: center; }
+  :is(.vp-page, .ptsa-body) .telemetry-card { padding-inline: 4px; gap: 5px; height: 34px; }
+  :is(.vp-page, .ptsa-body) .telemetry-card .card-info label { font-size: 9px; line-height: 1.15; }
+  :is(.vp-page, .ptsa-body) .system-vitality-badge { display: none; }
+  .ptsa-body #clock-display { grid-column: 3; text-align: center; }
+  :is(.vp-page, .ptsa-body) #monopoly-toolbar .toolbar-group { display: grid; width: 100%; }
+  :is(.vp-page, .ptsa-body) #monopoly-toolbar .toolbar-group:first-child { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(.vp-page, .ptsa-body) #monopoly-toolbar .toolbar-group:last-child { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :is(.vp-page, .ptsa-body) #monopoly-toolbar .action-btn { min-width: 0; white-space: normal; padding-inline: 5px; font-size: 11px; }
+  :is(.vp-page, .ptsa-body) #monopoly-toolbar .pegman-text { white-space: normal; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.action-btn, .pegman-chip, .sound-toggle-btn, .vp-control-btn) { transition: none; }
+}

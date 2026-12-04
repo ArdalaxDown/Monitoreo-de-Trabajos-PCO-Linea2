@@ -68,7 +68,7 @@ function inferirModeloVehiculo(veh, fallback) {
   if (/catenaria|hilo de contacto/.test(texto)) return 0;
   if (/tolva|balasto/.test(texto)) return 1;
   if (/señal|telecom|enclav|baliza/.test(texto)) return 2;
-  if (/plataforma|elevador/.test(texto)) return 3;
+  if (/plataforma|elevador|man[ -]?lift?/.test(texto)) return 3;
   if (/cisterna|lavado/.test(texto)) return 4;
   if (/rescate|encarril/.test(texto)) return 5;
   if (/amolad|reperfil/.test(texto)) return 8;
@@ -80,7 +80,7 @@ function getCrewModel(crew) {
   if (!crew) return { id: 0, index: 0 };
   const num = parseInt((crew.id || '').replace(/\D/g, ''), 10) || 0;
   const explicit = indiceVisualExplicito(crew);
-  const index = explicit ?? inferirModeloCuadrilla(crew, num % 10);
+  const index = disenoPorResponsable(crew) ?? explicit ?? inferirModeloCuadrilla(crew, num % 10);
   if (explicit === null) crew.visualModelIndex = index;
   return { id: num, index, profile: CREW_VISUAL_PROFILES[index] };
 }
@@ -101,6 +101,25 @@ const SPRITE_VARIANT_COUNT = 10;
 function normalizarIdentidadVisual(valor) {
   return String(valor ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .trim().replace(/\s+/g, ' ').toUpperCase();
+}
+
+function disenoPorResponsable(crew) {
+  const nombre = normalizarIdentidadVisual(crew.responsible || crew.driver).replace(/[\s/]+$/, '');
+  if (!nombre || /^CUADRILLA(?: SPCO|(?: TALLER)? #\s*\d+)?$/.test(nombre)) return null;
+
+  let codigo = 0;
+  for (const caracter of nombre) {
+    codigo = (Math.imul(codigo, 31) + caracter.codePointAt(0)) >>> 0;
+  }
+  return codigo % SPRITE_VARIANT_COUNT;
+}
+
+const COLORES_RESPONSABLE = ['#22d3ee', '#f472b6', '#a3e635', '#c084fc', '#fb923c', '#38bdf8', '#f43f5e', '#facc15', '#2dd4bf', '#a5b4fc'];
+
+function colorContornoTrabajo(item, colorBase) {
+  if (item.pendingStart) return '#94a3b8';
+  const diseno = disenoPorResponsable(item);
+  return diseno === null ? colorBase : COLORES_RESPONSABLE[diseno];
 }
 
 function identificarVaf(texto) {
@@ -126,9 +145,8 @@ function claveIdentidadVisual(entity) {
   const permiso = normalizarIdentidadVisual(entity.ot);
   const responsable = normalizarIdentidadVisual(entity.responsible);
   if (!permiso || !responsable) return '';
-  const cuadrilla = normalizarIdentidadVisual(entity.crewName);
-  const empresa = normalizarIdentidadVisual(entity.company);
-  return `crew|${JSON.stringify([permiso, responsable, cuadrilla, empresa])}`;
+  // Las fichas agrupadas por permiso y responsable representan un trabajo.
+  return `crew|${JSON.stringify([permiso, responsable])}`;
 }
 
 function indiceVarianteSprite(valor) {
@@ -142,8 +160,20 @@ function asignarVariantesSprite(entities, getModel, type) {
     if (key.startsWith(type + '|')) reservadas.add(index);
   }
   const pendientes = [];
+  const rolesPorCuadrilla = new Map();
   for (const entity of entities) {
+    const diseno = type === 'crew' ? disenoPorResponsable(entity) : null;
+    if (diseno !== null) {
+      entity.visualModelIndex = entity.spriteVariantIndex = diseno;
+      asignadas.add(diseno);
+      continue;
+    }
     const key = claveIdentidadVisual(entity);
+    if (type === 'crew' && key) {
+      const role = rolesPorCuadrilla.get(key);
+      if (role === undefined) rolesPorCuadrilla.set(key, getModel(entity).index);
+      else entity.visualModelIndex = role;
+    }
     const guardada = spriteVariantsByIdentity.get(key);
     if (guardada === undefined) {
       pendientes.push({ entity, key });
@@ -826,7 +856,7 @@ window.SPRITE_PILOT = {
 
 function cargarManifiestoSprite(basePath) {
   if (window.location.protocol !== 'file:') {
-    return fetch(basePath + 'manifest.json?v=20261124_02').then(response => {
+    return fetch(basePath + 'manifest.json?v=20261203_spritecast').then(response => {
       if (!response.ok) throw new Error('Manifest ' + response.status);
       return response.json();
     });
@@ -835,7 +865,7 @@ function cargarManifiestoSprite(basePath) {
   // Un script clásico local puede cargar los metadatos sin hacer fetch desde file://.
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = basePath + 'manifest.js?v=20261124_02';
+    script.src = basePath + 'manifest.js?v=20261203_spritecast';
     script.onload = () => resolve(window.ATS_LOCAL_SPRITE_MANIFEST);
     script.onerror = () => reject(new Error('Manifest local'));
     document.head.appendChild(script);
@@ -866,6 +896,10 @@ function initSpritePilot() {
         const previewAssets = manifest.preview?.assets || {};
         for (const asset of Object.values(assets)) {
           Object.assign(asset, previewAssets[asset.file]);
+        }
+        for (const [role, equipment] of Object.entries(manifest.preview?.roleEquipment || {})) {
+          const base = assets[`crew_m${role}`];
+          if (base) assets[`crew_equipment${role}`] = { ...base, ...equipment };
         }
       }
       pilot.manifest = { ...manifest, assets };
@@ -913,6 +947,7 @@ function finalizeSpritePilot() {
   const pilot = window.SPRITE_PILOT;
   const baseReady = pilot.basePending === 0;
   pilot.enabled = baseReady && Object.values(pilot.atlases).some(a => a.loaded);
+  if (pilot.enabled) window.dispatchEvent(new Event('ats-sprites-ready'));
   if (pilot.enabled && typeof renderAll === 'function') {
     try { renderAll(); } catch (e) { /* fallback sigue funcionando */ }
   }
@@ -929,7 +964,11 @@ function usaArteActualizadoSprite() {
 
 function crewSpriteAtlasKey(crew) {
   if (!crew || !window.SPRITE_PILOT || !window.SPRITE_PILOT.enabled) return null;
-  const variantKey = `crew_m${indiceVarianteSprite(crew.spriteVariantIndex) ?? getCrewModel(crew).index}`;
+  const role = getCrewModel(crew).index;
+  const equipmentKey = `crew_equipment${role}`;
+  if (spritePilotAtlasLoaded(equipmentKey)) return equipmentKey;
+  if (window.SPRITE_PILOT.manifest.assets[equipmentKey]) requestSpritePilotAtlas(equipmentKey);
+  const variantKey = `crew_m${disenoPorResponsable(crew) ?? indiceVarianteSprite(crew.spriteVariantIndex) ?? role}`;
   if (spritePilotAtlasLoaded(variantKey)) return variantKey;
   if (window.SPRITE_PILOT.manifest.assets[variantKey]) requestSpritePilotAtlas(variantKey);
   return spritePilotAtlasLoaded('crew_m0') ? 'crew_m0' : null;
@@ -1188,7 +1227,7 @@ function spritePilotSetFrame(el, atlasKey, frameIndex) {
   if (svg.getAttribute('viewBox') !== vb) svg.setAttribute('viewBox', vb);
 }
 
-function advanceSpritePilotFrame(entity, atlasKey, state, dt, isFollower) {
+function advanceSpritePilotFrame(entity, atlasKey, state, dt, isFollower, walkDistance) {
   const pilot = window.SPRITE_PILOT;
   if (!pilot || !pilot.enabled || !pilot.manifest) return null;
   const asset = pilot.manifest.assets[atlasKey];
@@ -1205,7 +1244,7 @@ function advanceSpritePilotFrame(entity, atlasKey, state, dt, isFollower) {
 
   if (entity._spriteState !== state) {
     entity._spriteState = state;
-    if (stateDef.loop === false) entity._spritePhase = 0;
+    if (stateDef.loop === false || asset.states.walk?.distancePerCycle) entity._spritePhase = 0;
   }
 
   if (pilot.prefReduced) {
@@ -1216,7 +1255,10 @@ function advanceSpritePilotFrame(entity, atlasKey, state, dt, isFollower) {
   }
 
   if (entity._spritePhase === undefined) entity._spritePhase = 0;
-  entity._spritePhase += dt * fps;
+  const advance = stateDef.distancePerCycle && walkDistance !== undefined
+    ? frameCount * walkDistance / stateDef.distancePerCycle
+    : dt * fps;
+  entity._spritePhase += advance;
 
   let rawIndex;
   if (stateDef.loop === false) {

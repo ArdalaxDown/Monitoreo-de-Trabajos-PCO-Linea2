@@ -1,8 +1,8 @@
 /**
  * ==============================================================================
  * SIMULADOR ATS — PATIO TALLER SANTA ANITA (PTSA)
- * SIEMENS PCO LÍNEA 2 & HITACHI RAIL STS (AS-BUILT)
- * Geometría Real de Vías TK, Cocheras, Nave de Talleres y Subestaciones SER
+ * PCO LÍNEA 2 · ESQUEMA DE TRABAJO
+ * Esquema basado en PTSA Plano a mano.pdf
  * ==============================================================================
  */
 
@@ -16,45 +16,49 @@ window.addEventListener('contextmenu', (e) => {
 // ------------------------------------------------------------------------------
 // 1. CATÁLOGO DE VÍAS TK Y SECTORES DE PATIO TALLER SANTA ANITA (PTSA)
 // ------------------------------------------------------------------------------
-const PTSA_TRACK_ZONES = [
-  // Nave Principal de Talleres y Cocheras Cubiertas (TK-08 a TK-19)
-  { id: "TK-08", name: "Vía TK-08 (Nave de Talleres)", type: "nave", xStart: 1850, xEnd: 2640, y: 420, catenaryZone: "Z-103" },
-  { id: "TK-13", name: "Vía TK-13 (Nave de Talleres)", type: "nave", xStart: 1850, xEnd: 2640, y: 450, catenaryZone: "Z-103" },
-  { id: "TK-14", name: "Vía TK-14 (Nave de Talleres)", type: "nave", xStart: 1850, xEnd: 2640, y: 480, catenaryZone: "Z-103" },
-  { id: "TK-09", name: "Vía TK-09 (Nave de Talleres)", type: "nave", xStart: 1850, xEnd: 2640, y: 550, catenaryZone: "Z-104" },
-  { id: "TK-15", name: "Vía TK-15 (Nave de Talleres)", type: "nave", xStart: 1850, xEnd: 2640, y: 580, catenaryZone: "Z-104" },
-  { id: "TK-16", name: "Vía TK-16 (Nave de Talleres)", type: "nave", xStart: 1850, xEnd: 2640, y: 610, catenaryZone: "Z-104" },
-  { id: "TK-10", name: "Vía TK-10 (Nave de Talleres)", type: "nave", xStart: 1850, xEnd: 2640, y: 660, catenaryZone: "Z-104" },
-  { id: "TK-17", name: "Vía TK-17 (Nave de Talleres)", type: "nave", xStart: 1850, xEnd: 2640, y: 690, catenaryZone: "Z-104" },
-  { id: "TK-19", name: "Vía TK-19 (Nave de Talleres)", type: "nave", xStart: 1850, xEnd: 2640, y: 720, catenaryZone: "Z-104" },
-  { id: "TK-18", name: "Vía TK-18 (Nave de Talleres)", type: "nave", xStart: 1850, xEnd: 2640, y: 750, catenaryZone: "Z-104" },
+// Las zonas reutilizan los ejes dibujados en ptsa.html y el contorno de Zona Manual.
+const PTSA_DRAW_SCALE = 3;
+const PTSA_TRACK_HALF_WIDTH = 6.5;
+const PTSA_WORK_ZONES = ['TK1', 'TK2', 'TK3', 'TK4', 'TK5', 'TestTrack'].map(id => ({
+  id,
+  label: id,
+  name: `${id} · Zona Automática`,
+  pathId: `yard-${id.toLowerCase()}`
+}));
+for (const id of ['D1', 'D2']) {
+  PTSA_WORK_ZONES.push({ id, label: id, name: 'Ramal ' + id + ' hacia VP',
+    pathId: 'yard-' + id.toLowerCase(), isBranch: true });
+}
+PTSA_WORK_ZONES.push({
+  id: 'manual',
+  label: 'Zona Manual',
+  name: 'Zona Manual',
+  pathId: 'yard-manual-zone',
+  anchor: { x: 600, y: 209 }
+});
 
-  // Haz Diagonal Exterior (Estacionamiento TK-26 a TK-36)
-  { id: "TK-35-36", name: "Vías TK-35 / TK-36 (Cochera Exterior)", type: "ladder", xStart: 1350, xEnd: 1510, y: 240, catenaryZone: "Z-101" },
-  { id: "TK-33-34", name: "Vías TK-33 / TK-34 (Cochera Exterior)", type: "ladder", xStart: 1370, xEnd: 1530, y: 280, catenaryZone: "Z-101" },
-  { id: "TK-31-32", name: "Vías TK-31 / TK-32 (Cochera Exterior)", type: "ladder", xStart: 1390, xEnd: 1550, y: 320, catenaryZone: "Z-101" },
-  { id: "TK-29-30", name: "Vías TK-29 / TK-30 (Cochera Exterior)", type: "ladder", xStart: 1410, xEnd: 1570, y: 360, catenaryZone: "Z-101" },
-  { id: "TK-27-28", name: "Vías TK-27 / TK-28 (Cochera Exterior)", type: "ladder", xStart: 1430, xEnd: 1590, y: 400, catenaryZone: "Z-101" },
-  { id: "TK-26", name: "Vía TK-26 (Cochera Exterior)", type: "ladder", xStart: 1450, xEnd: 1610, y: 440, catenaryZone: "Z-101" },
+const PTSA_PLAN_WIDTH = 3234;
+const PTSA_PLAN_HEIGHT = 1446;
 
-  // Vías Perimetrales y de Prueba
-  { id: "TK-TEST", name: "Vía de Prueba (TK-TEST / W TEST)", type: "ring", xStart: 1550, xEnd: 2450, y: 945, catenaryZone: "Z-105" },
-  { id: "TK-LAVADO", name: "Planta de Lavado y Foso (W 04 / W 05)", type: "ring", xStart: 1200, xEnd: 1440, y: 880, catenaryZone: "Z-105" },
-  { id: "T-04", name: "Lazo Curva Oeste T-04", type: "curve", xStart: 100, xEnd: 400, y: 500, catenaryZone: "Z-102" },
-  { id: "T-05", name: "Vía Inferior Sur T-05", type: "ring", xStart: 1500, xEnd: 2350, y: 845, catenaryZone: "Z-105" },
-  { id: "ANILLO-NORTE", name: "Anillo Norte (Zona 101/102)", type: "ring", xStart: 1100, xEnd: 2650, y: 27, catenaryZone: "Z-101" },
-  { id: "RAMAL-D1-PTSA", name: "Enlace Ramal D1 hacia Vía Principal", type: "connection", xStart: 2450, xEnd: 2750, y: 920, catenaryZone: "Z-102" },
-  { id: "RAMAL-D2-PTSA", name: "Enlace Ramal D2 hacia Vía Principal", type: "connection", xStart: 2680, xEnd: 2980, y: 980, catenaryZone: "Z-102" }
-];
-
-// ZONAS OFICIALES DE CATENARIA PTSA 1500V DC (SIEMENS & HITACHI RAIL)
+// Seccionamiento mostrado por el tablero PTSA. VP conserva su propio estado.
 const ZONAS_CATENARIA_PTSA = [
-  { id: "Z-101", num: 101, name: "Zona 101: Anillo Norte y Haz de Cocheras Exteriores TK-26 a TK-36", sub: "SER A (+SECA)", defaultCut: false },
-  { id: "Z-102", num: 102, name: "Zona 102: Lazo Perimetral T-04 y Conexión de Rampas D1/D2", sub: "SER B (+SECB) y SER D (+SECD)", defaultCut: false },
-  { id: "Z-103", num: 103, name: "Zona 103: Nave Talleres Sector Norte (Vías TK-08, TK-13, TK-14)", sub: "SER B (+SCB1, TPS_103)", defaultCut: false },
-  { id: "Z-104", num: 104, name: "Zona 104: Nave Talleres Sector Sur (Vías TK-09, TK-10, TK-15 a TK-19)", sub: "SER B (+SCB2, TPS_104)", defaultCut: false },
-  { id: "Z-105", num: 105, name: "Zona 105: Vía de Prueba (TK-TEST), Planta de Lavado y Vía T-05", sub: "SER C (+SECC, TPS_105)", defaultCut: false }
+  { id: 'A', label: 'Zona A', coverage: 'TK1 a TK5 · D1 / D2', tracks: ['TK1', 'TK2', 'TK3', 'TK4', 'TK5', 'D1', 'D2'] },
+  { id: 'B', label: 'Zona B', coverage: 'Zona Manual', tracks: ['manual'] },
+  { id: 'C', label: 'Zona C', coverage: 'TestTrack', tracks: ['TestTrack'] }
 ];
+const PTSA_LEGACY_CATENARY = {
+  'Z-101': 'A', 'Z-102': 'A', 'Z-103': 'B', 'Z-104': 'B', 'Z-105': 'C'
+};
+
+function restoreCatenaryPTSA(saved) {
+  const savedCuts = Array.isArray(saved.deenergizedZones) ? saved.deenergizedZones : [];
+  const cuts = new Set(savedCuts.map(id => PTSA_LEGACY_CATENARY[id] ?? id));
+  return {
+    ...ptsaState.catenary,
+    ...saved,
+    deenergizedZones: ZONAS_CATENARIA_PTSA.filter(zone => cuts.has(zone.id)).map(zone => zone.id)
+  };
+}
 
 // ------------------------------------------------------------------------------
 // 2. ESTADO GLOBAL PTSA
@@ -64,9 +68,10 @@ const ptsaState = {
   vehicles: [],
   completedJobs: [],
   historyLog: [],
-  activeTab: 'all',
+  activeTab: 'active',
   searchQuery: '',
   selectedTokenForQuickEdit: null,
+  mapSelection: null,
   
   catenary: {
     deenergizedZones: [],
@@ -75,7 +80,7 @@ const ptsaState = {
   
   isDraggingPegman: false,
   draggedType: null,
-  hoveredTrackId: 'TK-08',
+  hoveredTrackId: null,
   draggedZonesSet: new Set(),
   isCurrentHoverForbidden: false,
   forbiddenReason: '',
@@ -84,11 +89,12 @@ const ptsaState = {
   audioEnabled: true,
   audioCtx: null,
   
-  viewBox: { x: 0, y: 0, width: 3100, height: 1200 },
+  pdfOrientation: false,
+  viewBox: { x: 0, y: 0, width: PTSA_PLAN_WIDTH, height: PTSA_PLAN_HEIGHT },
   isPanning: false,
   startPan: { x: 0, y: 0 },
   
-  STORAGE_KEY: 'ATS_PTSA_STATE_V1'
+  STORAGE_KEY: BranchWork.yardStorageKey
 };
 
 // ------------------------------------------------------------------------------
@@ -175,20 +181,26 @@ document.addEventListener('DOMContentLoaded', () => {
   initClock();
   initSoundToggle();
   initQuickNav();
-  initTrackZonesHitboxes();
+  initWorkZonesPTSA();
   initPanZoomControls();
   initPegmanDragDropPTSA();
   initQuickEditCardPTSA();
   initModalsPTSA();
   initDockTabsAndSearchPTSA();
+  initYardLayoutPTSA();
   initCatenaryControlPTSA();
   initDailySheetModalPTSA();
   
+  BranchWork.init('PTSA');
   loadPersistedStatePTSA();
   renderAllPTSA();
   initAnimationEnginePTSA();
+  window.addEventListener('storage', event => {
+    if (event.key !== ptsaState.STORAGE_KEY) return;
+    loadPersistedStatePTSA();
+    renderAllPTSA();
+  });
   
-  showToast('SIEMENS PCO: Simulador Patio Taller Santa Anita (PTSA) cargado.', 'info');
 });
 
 function initClock() {
@@ -240,11 +252,18 @@ function initQuickNav() {
   });
 }
 
+let ptsaGlideFrame;
+
 function smoothGlideToPoint(targetX, targetY) {
-  const windowWidth = 1400;
-  const windowHeight = 700;
-  const targetViewX = Math.max(0, Math.min(3100 - windowWidth, targetX - windowWidth / 2));
-  const targetViewY = Math.max(0, Math.min(1200 - windowHeight, targetY - windowHeight / 2));
+  cancelAnimationFrame(ptsaGlideFrame);
+  if (ptsaState.pdfOrientation) {
+    [targetX, targetY] = [PTSA_PLAN_HEIGHT - targetY, targetX];
+  }
+  const bounds = ptsaPlanBounds();
+  const windowWidth = 1000;
+  const windowHeight = 520;
+  const targetViewX = Math.max(0, Math.min(bounds.width - windowWidth, targetX - windowWidth / 2));
+  const targetViewY = Math.max(0, Math.min(bounds.height - windowHeight, targetY - windowHeight / 2));
   
   const startX = ptsaState.viewBox.x;
   const startY = ptsaState.viewBox.y;
@@ -264,9 +283,9 @@ function smoothGlideToPoint(targetX, targetY) {
     const svg = document.getElementById('ptsa-track-svg');
     svg.setAttribute('viewBox', `${ptsaState.viewBox.x} ${ptsaState.viewBox.y} ${ptsaState.viewBox.width} ${ptsaState.viewBox.height}`);
     
-    if (progress < 1) requestAnimationFrame(step);
+    if (progress < 1) ptsaGlideFrame = requestAnimationFrame(step);
   }
-  requestAnimationFrame(step);
+  ptsaGlideFrame = requestAnimationFrame(step);
 }
 
 // ------------------------------------------------------------------------------
@@ -275,24 +294,15 @@ function smoothGlideToPoint(targetX, targetY) {
 function checkPTSAConflict(trackId, entityType, ignoreEntityId = null) {
   if (!trackId) return { conflict: false, reason: '' };
   
-  const existingCrews = ptsaState.crews.filter(c => c.id !== ignoreEntityId && (c.via === trackId || (c.zones && c.zones.includes(trackId))));
-  const existingVehs = ptsaState.vehicles.filter(v => v.id !== ignoreEntityId && (v.via === trackId || (v.zones && v.zones.includes(trackId))));
-  
-  if (entityType === 'vehicle') {
-    if (existingVehs.length > 0) {
-      return { conflict: true, reason: `¡PROHIBIDO! La vía ${trackId} ya está ocupada por ${existingVehs[0].vehicleType || 'otro vehículo'}. Prohibido ingreso simultáneo.` };
-    }
-    const activeCrew = existingCrews.find(c => !c.inSafeZone);
-    if (activeCrew) {
-      return { conflict: true, reason: `¡PROHIBIDO! En la vía ${trackId} la cuadrilla "${activeCrew.responsible}" labora en vía activa. Para maniobras de vehículos, replegar a zona segura.` };
-    }
-  } else if (entityType === 'crew') {
-    if (existingVehs.length > 0) {
-      return { conflict: true, reason: `¡PROHIBIDO! En la vía ${trackId} se encuentra en maniobra ${existingVehs[0].vehicleType}. Prohibido acceso de personal a pie.` };
-    }
+  if (trackId === 'D1' || trackId === 'D2') {
+    const remoteConflict = BranchWork.conflict(trackId, entityType);
+    if (remoteConflict) return remoteConflict;
   }
-  
-  return { conflict: false, reason: '' };
+  const activos = items => items.filter(item => !item.pendingStart && item.id !== ignoreEntityId);
+  return BranchWork.yardConflict(trackId, entityType, {
+    crews: activos(ptsaState.crews),
+    vehicles: activos(ptsaState.vehicles)
+  });
 }
 
 // ------------------------------------------------------------------------------
@@ -311,13 +321,13 @@ function initPegmanDragDropPTSA() {
   function startDragging(type, clientX, clientY) {
     ptsaState.isDraggingPegman = true;
     ptsaState.draggedType = type;
-    ptsaState.hoveredTrackId = 'TK-08';
+    ptsaState.hoveredTrackId = null;
     ptsaState.draggedZonesSet.clear();
     ptsaState.isCurrentHoverForbidden = false;
     ptsaState.forbiddenReason = '';
     
     ghostEmoji.textContent = type === 'crew' ? '👷' : '🚜';
-    ghostViaBadge.textContent = 'VÍA TK (PTSA)';
+    ghostViaBadge.textContent = 'ZONA DE TRABAJO PTSA';
     ghostViaBadge.className = 'ghost-via-badge via-v2';
     
     ghost.style.display = 'flex';
@@ -344,11 +354,12 @@ function initPegmanDragDropPTSA() {
     ghost.style.top = `${e.clientY}px`;
     
     const svgPoint = getSvgPointPTSA(e.clientX, e.clientY);
-    const hitTrack = findNearestPTSATrack(svgPoint.x, svgPoint.y);
+    const hitTrack = findWorkZonePTSA(svgPoint);
     
+    ghostViaBadge.className = 'ghost-via-badge via-v2';
     if (hitTrack) {
       ptsaState.hoveredTrackId = hitTrack.id;
-      ghostViaBadge.textContent = hitTrack.id;
+      ghostViaBadge.textContent = hitTrack.label;
       
       const conflict = checkPTSAConflict(hitTrack.id, ptsaState.draggedType, ptsaState.reassigningEntity ? ptsaState.reassigningEntity.id : null);
       if (conflict.conflict) {
@@ -368,6 +379,7 @@ function initPegmanDragDropPTSA() {
     } else {
       clearForbiddenPTSA();
       clearDragSpanPTSA();
+      ghostViaBadge.textContent = 'ZONA DE TRABAJO PTSA';
     }
   });
   
@@ -387,7 +399,7 @@ function initPegmanDragDropPTSA() {
     if (!ptsaState.isDraggingPegman) return;
     
     const svgPoint = getSvgPointPTSA(clientX, clientY);
-    const hitTrack = findNearestPTSATrack(svgPoint.x, svgPoint.y);
+    const hitTrack = findWorkZonePTSA(svgPoint);
     
     if (!hitTrack) {
       clearForbiddenPTSA();
@@ -413,17 +425,14 @@ function initPegmanDragDropPTSA() {
     playSound('coin');
     
     const curTime = new Date().toLocaleTimeString('es-PE', { hour12: false, hour: '2-digit', minute: '2-digit' });
-    const midX = (hitTrack.xStart + hitTrack.xEnd) / 2;
+    const destination = positionInZonePTSA(hitTrack, svgPoint);
     
     if (ptsaState.reassigningEntity) {
       const existing = ptsaState.reassigningEntity;
       existing.via = hitTrack.id;
       existing.zones = [hitTrack.id];
       existing.zoneLabel = hitTrack.name;
-      existing.xMin = hitTrack.xStart;
-      existing.xMax = hitTrack.xEnd;
-      existing.x = midX;
-      existing.y = hitTrack.y;
+      Object.assign(existing, destination);
       
       ptsaState.historyLog.push({
         timestamp: new Date().toISOString(),
@@ -451,10 +460,7 @@ function initPegmanDragDropPTSA() {
         via: hitTrack.id,
         zones: [hitTrack.id],
         zoneLabel: hitTrack.name,
-        xMin: hitTrack.xStart,
-        xMax: hitTrack.xEnd,
-        x: midX,
-        y: hitTrack.y,
+        ...destination,
         speed: 12,
         dir: 1,
         isWorking: true,
@@ -464,7 +470,7 @@ function initPegmanDragDropPTSA() {
         notes: 'Mantenimiento preventivo en nave de talleres'
       };
       ptsaState.crews.push(newCrew);
-      showToast(`👷 ${newCrew.responsible} asignada a ${hitTrack.id}.`, 'success');
+      showToast(`👷 ${newCrew.responsible} asignada a ${hitTrack.label}.`, 'success');
     } else {
       const count = ptsaState.vehicles.length + 1;
       const newVeh = {
@@ -478,10 +484,7 @@ function initPegmanDragDropPTSA() {
         via: hitTrack.id,
         zones: [hitTrack.id],
         zoneLabel: hitTrack.name,
-        xMin: hitTrack.xStart,
-        xMax: hitTrack.xEnd,
-        x: midX,
-        y: hitTrack.y,
+        ...destination,
         speed: 18,
         dir: 1,
         timeIn: curTime,
@@ -489,7 +492,7 @@ function initPegmanDragDropPTSA() {
         notes: 'Maniobra interna en cocheras PTSA'
       };
       ptsaState.vehicles.push(newVeh);
-      showToast(`🚜 ${newVeh.vehicleType} en maniobra sobre ${hitTrack.id}.`, 'success');
+      showToast(`🚜 ${newVeh.vehicleType} en maniobra sobre ${hitTrack.label}.`, 'success');
     }
     
     ptsaState.isDraggingPegman = false;
@@ -498,41 +501,74 @@ function initPegmanDragDropPTSA() {
   }
 }
 
-function findNearestPTSATrack(x, y) {
-  let closest = null;
-  let minDistance = 60;
-  
-  PTSA_TRACK_ZONES.forEach(trk => {
-    if (x >= trk.xStart - 40 && x <= trk.xEnd + 40) {
-      const dy = Math.abs(y - trk.y);
-      if (dy < minDistance) {
-        minDistance = dy;
-        closest = trk;
-      }
+// Proyecta el puntero sobre segmentos cortos precalculados del eje SVG.
+function closestPointOnTrackPTSA(zone, point) {
+  let best = { distanceSquared: Infinity, trackDistance: 0 };
+  for (let i = 1; i < zone.samples.length; i++) {
+    const start = zone.samples[i - 1];
+    const end = zone.samples[i];
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const offsetX = point.x - start.x;
+    const offsetY = point.y - start.y;
+    const projection = (offsetX * dx + offsetY * dy) / (dx * dx + dy * dy);
+    const fraction = Math.max(0, Math.min(1, projection));
+    const distanceSquared = (offsetX - fraction * dx) ** 2 + (offsetY - fraction * dy) ** 2;
+    if (distanceSquared < best.distanceSquared) {
+      best = { distanceSquared, trackDistance: (i - 1 + fraction) * zone.sampleStep };
     }
-  });
+  }
+  return best;
+}
+
+function findWorkZonePTSA(point) {
+  const localPoint = new DOMPoint(point.x / PTSA_DRAW_SCALE, point.y / PTSA_DRAW_SCALE);
+  let closest = null;
+  let minDistanceSquared = PTSA_TRACK_HALF_WIDTH ** 2;
+  for (const zone of PTSA_WORK_ZONES) {
+    if (zone.anchor) {
+      if (zone.path.isPointInFill(localPoint)) return zone;
+      continue;
+    }
+    const { distanceSquared } = closestPointOnTrackPTSA(zone, localPoint);
+    if (distanceSquared < minDistanceSquared) {
+      minDistanceSquared = distanceSquared;
+      closest = zone;
+    }
+  }
   return closest;
 }
 
-function renderDragSpanPTSA(track) {
-  const spanLayer = document.getElementById('drag-selection-layer');
-  if (!spanLayer) return;
-  spanLayer.innerHTML = '';
-  
-  const isForbidden = ptsaState.isCurrentHoverForbidden;
-  const strokeColor = isForbidden ? '#ef4444' : (ptsaState.draggedType === 'crew' ? '#f59e0b' : '#38bdf8');
-  
-  const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-  rect.setAttribute('x', track.xStart);
-  rect.setAttribute('y', track.y - 12);
-  rect.setAttribute('width', Math.max(30, track.xEnd - track.xStart));
-  rect.setAttribute('height', 24);
-  rect.setAttribute('rx', '4');
-  rect.setAttribute('fill', isForbidden ? 'rgba(239, 68, 68, 0.35)' : 'rgba(56, 189, 248, 0.22)');
-  rect.setAttribute('stroke', strokeColor);
-  rect.setAttribute('stroke-width', '2');
-  rect.setAttribute('stroke-dasharray', isForbidden ? '6 4' : 'none');
-  spanLayer.appendChild(rect);
+function positionInZonePTSA(zone, point) {
+  const localPoint = point && new DOMPoint(point.x / PTSA_DRAW_SCALE, point.y / PTSA_DRAW_SCALE);
+  if (zone.anchor) {
+    const position = localPoint && zone.path.isPointInFill(localPoint) ? localPoint : zone.anchor;
+    return { x: position.x * PTSA_DRAW_SCALE, y: position.y * PTSA_DRAW_SCALE, trackDistance: null };
+  }
+  const trackDistance = localPoint ? closestPointOnTrackPTSA(zone, localPoint).trackDistance : zone.length / 2;
+  const position = zone.path.getPointAtLength(trackDistance);
+  return { x: position.x * PTSA_DRAW_SCALE, y: position.y * PTSA_DRAW_SCALE, trackDistance };
+}
+
+function createZoneHighlightPTSA(zone, color, opacity) {
+  const shape = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  shape.setAttribute('d', zone.path.getAttribute('d'));
+  shape.setAttribute('transform', `scale(${PTSA_DRAW_SCALE})`);
+  shape.setAttribute('class', 'ptsa-zone-highlight');
+  shape.setAttribute('data-work-zone', zone.id);
+  shape.setAttribute('stroke', color);
+  shape.setAttribute('stroke-width', zone.anchor ? 1.6 : 2 * PTSA_TRACK_HALF_WIDTH);
+  shape.setAttribute('fill', zone.anchor ? color : 'none');
+  shape.setAttribute(zone.anchor ? 'fill-opacity' : 'stroke-opacity', opacity);
+  return shape;
+}
+
+function renderDragSpanPTSA(zone) {
+  const layer = document.getElementById('drag-selection-layer');
+  const color = ptsaState.isCurrentHoverForbidden ? '#ef4444' : ptsaState.draggedType === 'crew' ? '#f59e0b' : '#38bdf8';
+  const highlight = layer.firstElementChild;
+  if (highlight?.dataset.workZone === zone.id && highlight.getAttribute('stroke') === color) return;
+  layer.replaceChildren(createZoneHighlightPTSA(zone, color, 0.42));
 }
 
 function clearDragSpanPTSA() {
@@ -545,33 +581,55 @@ function getSvgPointPTSA(clientX, clientY) {
   const pt = svg.createSVGPoint();
   pt.x = clientX;
   pt.y = clientY;
-  return pt.matrixTransform(svg.getScreenCTM().inverse());
+  return pt.matrixTransform(document.getElementById('ptsa-plan').getScreenCTM().inverse());
 }
 
 // ------------------------------------------------------------------------------
 // 7. HITBOXES Y TRAMOS DE VÍAS TK EN SVG
 // ------------------------------------------------------------------------------
-function initTrackZonesHitboxes() {
-  const layer = document.getElementById('track-zones-layer');
-  if (!layer) return;
-  layer.innerHTML = '';
-  
-  PTSA_TRACK_ZONES.forEach(trk => {
-    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-    rect.setAttribute('x', trk.xStart);
-    rect.setAttribute('y', trk.y - 14);
-    rect.setAttribute('width', trk.xEnd - trk.xStart);
-    rect.setAttribute('height', 28);
-    rect.setAttribute('fill', 'rgba(56, 189, 248, 0.001)');
-    rect.setAttribute('data-track-id', trk.id);
-    rect.setAttribute('title', trk.name);
-    layer.appendChild(rect);
+function initWorkZonesPTSA() {
+  const labels = document.getElementById('yard-track-labels');
+  labels.replaceChildren();
+  PTSA_WORK_ZONES.forEach(trk => {
+    trk.path = document.getElementById(trk.pathId);
+    if (trk.anchor) return;
+    trk.length = trk.path.getTotalLength();
+    const segments = Math.ceil(trk.length / 5);
+    trk.sampleStep = trk.length / segments;
+    trk.samples = Array.from({ length: segments + 1 }, (_, index) => trk.path.getPointAtLength(index * trk.sampleStep));
+
+    if (trk.isBranch) return; // Los enlaces D1/D2 ya llevan placa propia.
+    // Los rótulos quedan sobre las rectas, fuera de las agujas.
+    const ns = 'http://www.w3.org/2000/svg';
+    const badge = document.createElementNS(ns, 'g');
+    badge.setAttribute('class', 'yard-track-badge');
+    const labelX = ['TK1', 'TK2'].includes(trk.id) ? 640 : 574;
+    const label = positionInZonePTSA(trk, { x: labelX * PTSA_DRAW_SCALE, y: (labelX === 640 ? 54 : 365) * PTSA_DRAW_SCALE });
+    badge.setAttribute('transform', `translate(${labelX} ${label.y / PTSA_DRAW_SCALE})`);
+    const plate = document.createElementNS(ns, 'rect');
+    const width = trk.id === 'TestTrack' ? 74 : 37;
+    plate.setAttribute('x', -width / 2);
+    plate.setAttribute('y', -7.5);
+    plate.setAttribute('width', width);
+    plate.setAttribute('height', 15);
+    plate.setAttribute('rx', 3);
+    const text = document.createElementNS(ns, 'text');
+    text.setAttribute('y', 3.6);
+    text.textContent = trk.id;
+    badge.append(plate, text);
+    labels.appendChild(badge);
   });
 }
 
 // ------------------------------------------------------------------------------
 // 8. CONTROLES DE ZOOM Y PANEO
 // ------------------------------------------------------------------------------
+function ptsaPlanBounds() {
+  return ptsaState.pdfOrientation
+    ? { x: 0, y: 0, width: PTSA_PLAN_HEIGHT, height: PTSA_PLAN_WIDTH }
+    : { x: 0, y: 0, width: PTSA_PLAN_WIDTH, height: PTSA_PLAN_HEIGHT };
+}
+
 function initPanZoomControls() {
   const svg = document.getElementById('ptsa-track-svg');
   const container = document.getElementById('svg-pan-zoom-container');
@@ -582,17 +640,23 @@ function initPanZoomControls() {
   
   document.getElementById('btn-zoom-in').addEventListener('click', () => { zoomByFactor(0.85); });
   document.getElementById('btn-zoom-out').addEventListener('click', () => { zoomByFactor(1.18); });
-  document.getElementById('btn-zoom-reset').addEventListener('click', () => {
-    ptsaState.viewBox = { x: 0, y: 0, width: 3100, height: 1200 };
+  function fitPlan() {
+    cancelAnimationFrame(ptsaGlideFrame);
+    ptsaState.viewBox = ptsaPlanBounds();
     applyViewBox();
     playSound('coin');
+  }
+  document.getElementById('btn-zoom-reset').addEventListener('click', fitPlan);
+  document.getElementById('btn-zoom-fit').addEventListener('click', fitPlan);
+  document.getElementById('ptsa-orientation').addEventListener('click', (event) => {
+    ptsaState.pdfOrientation = !ptsaState.pdfOrientation;
+    const plan = document.getElementById('ptsa-plan');
+    if (ptsaState.pdfOrientation) plan.setAttribute('transform', `translate(${PTSA_PLAN_HEIGHT} 0) rotate(90)`);
+    else plan.removeAttribute('transform');
+    event.currentTarget.setAttribute('aria-pressed', String(ptsaState.pdfOrientation));
+    fitPlan();
   });
-  document.getElementById('btn-zoom-fit').addEventListener('click', () => {
-    ptsaState.viewBox = { x: 0, y: 0, width: 3100, height: 1200 };
-    applyViewBox();
-    playSound('coin');
-  });
-  
+
   function zoomByFactor(factor) {
     const nw = ptsaState.viewBox.width * factor;
     const nh = ptsaState.viewBox.height * factor;
@@ -621,8 +685,8 @@ function initPanZoomControls() {
   
   window.addEventListener('mousemove', (e) => {
     if (!ptsaState.isPanning) return;
-    const dx = (e.clientX - ptsaState.startPan.x) * (ptsaState.viewBox.width / container.clientWidth);
-    const dy = (e.clientY - ptsaState.startPan.y) * (ptsaState.viewBox.height / container.clientHeight);
+    const dx = (e.clientX - ptsaState.startPan.x) * (1 / svg.getScreenCTM().a);
+    const dy = (e.clientY - ptsaState.startPan.y) * (1 / svg.getScreenCTM().d);
     ptsaState.viewBox.x -= dx;
     ptsaState.viewBox.y -= dy;
     ptsaState.startPan = { x: e.clientX, y: e.clientY };
@@ -635,194 +699,153 @@ function initPanZoomControls() {
 // ------------------------------------------------------------------------------
 // 9. RENDERIZADO VISUAL COMPLETO EN PTSA
 // ------------------------------------------------------------------------------
+function initYardLayoutPTSA() {
+  initWorkDock();
+  document.getElementById('ptsa-context-clear').addEventListener('click', () => selectYardFocusPTSA(null));
+}
+
+function selectYardFocusPTSA(selection) {
+  ptsaState.mapSelection = selection;
+  renderYardContextPTSA();
+}
+
+function renderYardContextPTSA() {
+  const { mapSelection, crews, vehicles } = ptsaState;
+  const item = mapSelection?.id && [...crews, ...vehicles].find(job => job.id === mapSelection.id);
+  const zoneId = item?.via ?? (mapSelection?.id ? null : mapSelection?.zone);
+  const zone = PTSA_WORK_ZONES.find(work => work.id === zoneId);
+  const name = document.getElementById('ptsa-context-title');
+  const route = document.getElementById('ptsa-context-route');
+  const status = document.getElementById('ptsa-context-status');
+  name.textContent = item ? item.responsible || item.vehicleType || 'Trabajo en PTSA' : zone?.label ?? 'Patio Taller';
+  route.hidden = !item || !zone;
+  route.textContent = route.hidden ? '' : zone.label;
+  document.getElementById('ptsa-context-clear').hidden = !zone;
+
+  if (item) {
+    status.textContent = item.pendingStart ? 'En espera de inicio' : item.inSafeZone ? 'Zona segura' : item.vehicleStopped ? 'VAF detenida' : item.type === 'vehicle' ? 'Vehículo auxiliar en patio' : 'Cuadrilla en vía';
+    status.dataset.status = item.pendingStart ? 'pending' : item.inSafeZone ? 'safe' : item.type;
+  } else {
+    const localCrews = crews.filter(job => !job.pendingStart && (!zone || job.via === zone.id));
+    const localVehicles = vehicles.filter(job => !job.pendingStart && (!zone || job.via === zone.id));
+    const safeCount = localCrews.filter(job => job.inSafeZone).length;
+    status.textContent = `${localCrews.length - safeCount} en vía · ${safeCount} en zona segura · ${localVehicles.length} VAF`;
+    delete status.dataset.status;
+  }
+
+  document.querySelectorAll('#work-span-layer [data-work-zone]').forEach(span => {
+    span.classList.toggle('vp-span-selected', span.dataset.workZone === zoneId);
+  });
+}
+
 function renderAllPTSA() {
   renderWorkSpansPTSA();
-  renderCatenaryLayerPTSA();
   renderEntitiesDOMPTSA();
   updateCountersPTSA();
   renderTablePTSA();
+  renderCatenaryMapPTSA();
+  renderYardContextPTSA();
 }
 
 function renderWorkSpansPTSA() {
   const layer = document.getElementById('work-span-layer');
-  if (!layer) return;
-  layer.innerHTML = '';
-  
-  ptsaState.crews.forEach(c => {
-    const trk = PTSA_TRACK_ZONES.find(t => t.id === c.via) || { xStart: c.xMin || 1850, xEnd: c.xMax || 2600, y: c.y || 420 };
-    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-    rect.setAttribute('x', trk.xStart);
-    rect.setAttribute('y', trk.y - 12);
-    rect.setAttribute('width', trk.xEnd - trk.xStart);
-    rect.setAttribute('height', 24);
-    rect.setAttribute('rx', '4');
-    rect.setAttribute('fill', c.inSafeZone ? 'rgba(13, 148, 136, 0.16)' : 'rgba(245, 158, 11, 0.22)');
-    rect.setAttribute('stroke', c.inSafeZone ? '#14b8a6' : '#f59e0b');
-    rect.setAttribute('stroke-width', '2');
-    rect.setAttribute('stroke-dasharray', c.inSafeZone ? '4 4' : '8 4');
-    rect.style.cursor = 'pointer';
-    rect.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openQuickEditPTSA(c, e.clientX, e.clientY);
+  layer.replaceChildren();
+  const visibleJobs = new Map();
+  for (const item of [...ptsaState.crews, ...ptsaState.vehicles]) {
+    if (item.pendingStart) continue;
+    const visible = visibleJobs.get(item.via);
+    if (visible && !visible.inSafeZone && item.inSafeZone) continue;
+    visibleJobs.set(item.via, item);
+  }
+  for (const item of visibleJobs.values()) {
+    const zone = PTSA_WORK_ZONES.find(zone => zone.id === item.via);
+    if (!zone) continue;
+    const color = item.type === 'vehicle' ? '#38bdf8' : item.inSafeZone ? '#14b8a6' : '#f59e0b';
+    const highlight = createZoneHighlightPTSA(zone, color, 0.3);
+    highlight.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openQuickEditPTSA(item, event.clientX, event.clientY);
     });
-    layer.appendChild(rect);
-  });
-  
-  ptsaState.vehicles.forEach(v => {
-    const trk = PTSA_TRACK_ZONES.find(t => t.id === v.via) || { xStart: v.xMin || 1850, xEnd: v.xMax || 2600, y: v.y || 420 };
-    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-    rect.setAttribute('x', trk.xStart);
-    rect.setAttribute('y', trk.y - 12);
-    rect.setAttribute('width', trk.xEnd - trk.xStart);
-    rect.setAttribute('height', 24);
-    rect.setAttribute('rx', '4');
-    rect.setAttribute('fill', 'rgba(56, 189, 248, 0.2)');
-    rect.setAttribute('stroke', '#38bdf8');
-    rect.setAttribute('stroke-width', '2');
-    rect.style.cursor = 'pointer';
-    rect.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openQuickEditPTSA(v, e.clientX, e.clientY);
-    });
-    layer.appendChild(rect);
-  });
-}
-
-function renderCatenaryLayerPTSA() {
-  const layer = document.getElementById('catenary-layer');
-  if (!layer) return;
-  layer.innerHTML = '';
-  
-  ZONAS_CATENARIA_PTSA.forEach(z => {
-    const isCut = ptsaState.catenary.deenergizedZones.includes(z.id);
-    if (isCut) {
-      // Cartela de corte de tensión 1500V en patio
-      const gBadge = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      let badgeX = 1400, badgeY = 150;
-      if (z.id === 'Z-103') { badgeX = 2250; badgeY = 380; }
-      else if (z.id === 'Z-104') { badgeX = 2250; badgeY = 780; }
-      else if (z.id === 'Z-105') { badgeX = 2000; badgeY = 960; }
-      gBadge.setAttribute('transform', `translate(${badgeX}, ${badgeY})`);
-      gBadge.innerHTML = `
-        <rect x="-60" y="-10" width="120" height="20" rx="4" fill="#7f1d1d" stroke="#ef4444" stroke-width="1.2" />
-        <text x="0" y="4" fill="#fecaca" font-size="9" font-family="monospace" font-weight="900" text-anchor="middle">⚡ ${z.num}: 0V CORTE</text>
-      `;
-      layer.appendChild(gBadge);
-    }
-  });
+    layer.appendChild(highlight);
+  }
 }
 
 function renderEntitiesDOMPTSA() {
   const layer = document.getElementById('dynamic-entities-layer');
-  if (!layer) return;
-  layer.innerHTML = '';
-  
-  // DIBUJAR CUADRILLAS A PIE EN PTSA
-  ptsaState.crews.forEach(c => {
-    const trk = PTSA_TRACK_ZONES.find(t => t.id === c.via) || { y: 420 };
-    const yPos = trk.y;
-    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    g.setAttribute('class', 'crew-token');
-    g.setAttribute('id', `token-${c.id}`);
-    g.setAttribute('transform', `translate(${c.x}, ${yPos})`);
-    
-    g.innerHTML = `
-      <ellipse cx="0" cy="15" rx="14" ry="3.5" fill="rgba(0, 0, 0, 0.55)" style="pointer-events:none;" />
-      <g class="crew-visual" style="pointer-events:none;">
-        <circle cx="0" cy="-9" r="4.2" fill="#fde68a" />
-        <path d="M -5.5,-11 Q 0,-17 5.5,-11 Z" fill="#facc15" stroke="#ca8a04" stroke-width="1" />
-        <path d="M -7,-6 L 7,-6 L 6,5 L -6,5 Z" fill="#ea580c" stroke="#c2410c" stroke-width="1" />
-        <line x1="-5" y1="-5" x2="5" y2="4" stroke="#ffffff" stroke-width="1.5" />
-        <rect x="-4" y="5" width="3" height="7" fill="#1e293b" />
-        <rect x="1" y="5" width="3" height="7" fill="#1e293b" />
-      </g>
-      <rect x="-60" y="-32" width="120" height="16" rx="3" fill="#0a121e" stroke="#f59e0b" stroke-width="1.2" style="pointer-events:none;" />
-      <text x="0" y="-21" fill="#ffffff" font-size="8.5" font-weight="bold" font-family="monospace" text-anchor="middle" style="pointer-events:none;">
-        👷 ${c.responsible.slice(0, 11)} (${c.via})
-      </text>
-    `;
-    
-    g.addEventListener('click', (e) => {
-      e.stopPropagation();
-      playSound('coin');
-      openQuickEditPTSA(c, e.clientX, e.clientY);
-    });
-    layer.appendChild(g);
-  });
-  
-  // DIBUJAR DRESINAS EN PTSA
-  ptsaState.vehicles.forEach(v => {
-    const trk = PTSA_TRACK_ZONES.find(t => t.id === v.via) || { y: 420 };
-    const yPos = trk.y;
-    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    g.setAttribute('class', 'vehicle-token');
-    g.setAttribute('id', `token-${v.id}`);
-    g.setAttribute('transform', `translate(${v.x}, ${yPos})`);
-    
-    g.innerHTML = `
-      <ellipse cx="0" cy="15" rx="38" ry="4" fill="rgba(0, 0, 0, 0.6)" style="pointer-events:none;" />
-      <g class="veh-visual" style="pointer-events:none;">
-        <rect x="-35" y="-5" width="70" height="16" rx="2" fill="#0f172a" stroke="#38bdf8" stroke-width="1.2" />
-        <path d="M -15,-15 L -5,-22 L 25,-22 L 32,-15 L 32,-5 L -15,-5 Z" fill="#f59e0b" stroke="#d97706" stroke-width="1" />
-        <circle cx="-20" cy="12" r="4.5" fill="#334155" stroke="#cbd5e1" stroke-width="1.2" />
-        <circle cx="20" cy="12" r="4.5" fill="#334155" stroke="#cbd5e1" stroke-width="1.2" />
-      </g>
-      <rect x="-65" y="-34" width="130" height="16" rx="3" fill="#0a121e" stroke="#38bdf8" stroke-width="1.2" style="pointer-events:none;" />
-      <text x="0" y="-23" fill="#38bdf8" font-size="8.5" font-weight="bold" font-family="monospace" text-anchor="middle" style="pointer-events:none;">
-        🚜 ${v.vehicleType.slice(0, 14)} (${v.via})
-      </text>
-    `;
-    
-    g.addEventListener('click', (e) => {
-      e.stopPropagation();
-      playSound('coin');
-      openQuickEditPTSA(v, e.clientX, e.clientY);
-    });
-    layer.appendChild(g);
-  });
+  asignarVariantesSprite(ptsaState.crews, getCrewModel, 'crew');
+  asignarVariantesSprite(ptsaState.vehicles, getVehicleModel, 'vehicle');
+  const tokens = document.createDocumentFragment();
+  for (const item of [...ptsaState.crews, ...ptsaState.vehicles]) {
+    const zone = PTSA_WORK_ZONES.find(zone => zone.id === item.via);
+    if (zone) tokens.appendChild(createYardTokenPTSA(item, zone));
+  }
+  layer.replaceChildren(tokens);
 }
 
 // ------------------------------------------------------------------------------
-// 10. MOTOR DE ANIMACIÓN EN PTSA (60 FPS)
+// 10. MOTOR DE ANIMACIÓN EN PTSA
 // ------------------------------------------------------------------------------
-let lastAnimPTSA = performance.now();
-
 function initAnimationEnginePTSA() {
+  let previous = performance.now();
   function tick(timestamp) {
-    const dt = Math.min((timestamp - lastAnimPTSA) / 1000, 0.1);
-    lastAnimPTSA = timestamp;
-    
-    // Movimiento sutil en vías de patio
-    ptsaState.crews.forEach(c => {
-      const trk = PTSA_TRACK_ZONES.find(t => t.id === c.via);
-      if (trk) {
-        c.x += (c.speed || 10) * (c.dir || 1) * dt;
-        if (c.x >= trk.xEnd - 20) { c.x = trk.xEnd - 20; c.dir = -1; }
-        else if (c.x <= trk.xStart + 20) { c.x = trk.xStart + 20; c.dir = 1; }
-        
-        const el = document.getElementById(`token-${c.id}`);
-        if (el) {
-          const bob = Math.sin(timestamp / 180) * 1.5;
-          el.setAttribute('transform', `translate(${c.x.toFixed(1)}, ${(trk.y + bob).toFixed(1)})`);
+    const dt = Math.min((timestamp - previous) / 1000, 0.1);
+    previous = timestamp;
+    for (const items of [ptsaState.crews, ptsaState.vehicles]) {
+      for (const item of items) {
+        const view = yardSpriteNodesPTSA.get(item);
+        if (!view || item.pendingStart) continue;
+        if (yardMotionPreferencePTSA.matches) {
+          view.body.removeAttribute('transform');
+          continue;
+        }
+        const crew = item.type === 'crew';
+        const speed = item.inSafeZone || item.vehicleStopped ? 0 : Math.abs(item.speed ?? (crew ? 10 : 16));
+        const zone = view.zone;
+        const startX = item.x;
+        const startY = item.y;
+        if (speed > 0 && zone.anchor) {
+          advanceManualPatrolPTSA(item, speed * dt);
+        } else if (speed > 0) {
+          manualPatrolCursorsPTSA.delete(item);
+          const distance = item.trackDistance + speed * (item.dir || 1) * dt / PTSA_DRAW_SCALE;
+          item.trackDistance = Math.max(0, Math.min(zone.length, distance));
+          if (distance >= zone.length) item.dir = -1;
+          if (distance <= 0) item.dir = 1;
+          const point = zone.path.getPointAtLength(item.trackDistance);
+          item.x = point.x * PTSA_DRAW_SCALE;
+          item.y = point.y * PTSA_DRAW_SCALE;
+        }
+        const dx = item.x - startX;
+        if (Math.abs(dx) > 0.005 && Math.sign(dx) !== view.direction) {
+          view.direction = Math.sign(dx);
+          view.facing.setAttribute('transform', `scale(${view.direction} 1)`);
+        }
+        if (speed > 0) view.token.setAttribute('transform', `translate(${item.x.toFixed(2)} ${item.y.toFixed(2)})`);
+        if (!crew && speed > 0) {
+          const gain = Math.min(speed / 24, 1);
+          const suspension = (Math.sin(timestamp / 95) * .55 * gain).toFixed(2);
+          const pitch = (Math.sin(timestamp / 155) * .47 * gain).toFixed(2);
+          view.body.setAttribute('transform', `translate(0 ${suspension}) rotate(${pitch})`);
+        } else if (!crew && view.body.hasAttribute('transform')) {
+          view.body.removeAttribute('transform');
+        }
+        if (view.atlasKey) {
+          let state = speed ? 'drive' : 'idle';
+          if (crew) state = speed ? 'walk' : spritePilotStateForCrew(item);
+          const walkDistance = Math.hypot(dx, item.y - startY) / PTSA_CREW_DRAW_SIZE;
+          const frame = item.vehicleStopped
+            ? SPRITE_PILOT.manifest.assets[view.atlasKey].states.idle.frames[0]
+            : advanceSpritePilotFrame(item, view.atlasKey, state, dt, false, walkDistance)?.frame;
+          if (frame != null && frame !== view.lastFrame) {
+            spritePilotSetFrame(view.token, view.atlasKey, frame);
+            view.lastFrame = frame;
+          }
+        }
+        if (crew && !item.inSafeZone && typeof CrewArcade !== 'undefined') {
+          CrewArcade.tick(view.token, timestamp);
         }
       }
-    });
-    
-    ptsaState.vehicles.forEach(v => {
-      const trk = PTSA_TRACK_ZONES.find(t => t.id === v.via);
-      if (trk) {
-        v.x += (v.speed || 16) * (v.dir || 1) * dt;
-        if (v.x >= trk.xEnd - 35) { v.x = trk.xEnd - 35; v.dir = -1; }
-        else if (v.x <= trk.xStart + 35) { v.x = trk.xStart + 35; v.dir = 1; }
-        
-        const el = document.getElementById(`token-${v.id}`);
-        if (el) {
-          const rumble = Math.sin(timestamp / 35) * 0.7;
-          el.setAttribute('transform', `translate(${v.x.toFixed(1)}, ${(trk.y + rumble).toFixed(1)})`);
-        }
-      }
-    });
-    
+    }
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
@@ -835,7 +858,7 @@ function initQuickEditCardPTSA() {
   const viaSelect = document.getElementById('quickcard-via');
   if (viaSelect) {
     viaSelect.innerHTML = '';
-    PTSA_TRACK_ZONES.forEach(t => {
+    PTSA_WORK_ZONES.forEach(t => {
       const opt = document.createElement('option');
       opt.value = t.id;
       opt.textContent = `${t.id}: ${t.name}`;
@@ -846,6 +869,14 @@ function initQuickEditCardPTSA() {
   const card = document.getElementById('token-quickcard');
   const btnClose = document.getElementById('quickcard-close');
   const btnSave = document.getElementById('quickcard-btn-save');
+  const btnSafe = document.getElementById('quickcard-btn-safezone');
+  const btnStop = document.getElementById('quickcard-btn-vaf-stop');
+  btnSafe.addEventListener('click', () => {
+    if (cambiarEstadoTrabajoPTSA(ptsaState.selectedTokenForQuickEdit)) card.style.display = 'none';
+  });
+  btnStop.addEventListener('click', () => {
+    if (cambiarEstadoTrabajoPTSA(ptsaState.selectedTokenForQuickEdit)) card.style.display = 'none';
+  });
   const btnFinish = document.getElementById('quickcard-btn-finish');
   const btnDel = document.getElementById('quickcard-btn-del');
   
@@ -862,23 +893,24 @@ function initQuickEditCardPTSA() {
       const notesInput = document.getElementById('quickcard-notes');
       
       const newVia = viaSelect.value || tok.via;
-      const conflict = checkPTSAConflict(newVia, tok.type, tok.id);
-      if (conflict.conflict) {
+      const conflict = newVia !== tok.via && checkPTSAConflict(newVia, tok.type, tok.id);
+      if (conflict?.conflict) {
         playSound('hazard');
         showToast('🚫 ' + conflict.reason, 'danger');
         return;
       }
       
-      const trk = PTSA_TRACK_ZONES.find(t => t.id === newVia);
+      const trk = PTSA_WORK_ZONES.find(t => t.id === newVia);
+      if (trk && tok.via !== newVia) Object.assign(tok, positionInZonePTSA(trk));
       tok.via = newVia;
       tok.zones = [newVia];
       tok.zoneLabel = trk ? trk.name : newVia;
-      if (trk) { tok.y = trk.y; tok.xMin = trk.xStart; tok.xMax = trk.xEnd; tok.x = (trk.xStart + trk.xEnd) / 2; }
       
       tok.responsible = respInput.value.trim() || tok.responsible;
-      tok.company = compSelect.value;
+      tok.company = compSelect.value.trim();
       tok.radio = radioInput.value.trim() || tok.radio;
       tok.notes = notesInput.value.trim() || tok.notes;
+      tok.protectedWorkZone = document.getElementById('quickcard-protected-zone').value.trim();
       if (tok.type === 'crew') tok.count = parseInt(countInput.value, 10) || 4;
       
       card.style.display = 'none';
@@ -908,6 +940,7 @@ function initQuickEditCardPTSA() {
 
 function openQuickEditPTSA(item, clientX, clientY) {
   ptsaState.selectedTokenForQuickEdit = item;
+  selectYardFocusPTSA({ id: item.id });
   const card = document.getElementById('token-quickcard');
   const title = document.getElementById('quickcard-title');
   const respInput = document.getElementById('quickcard-resp');
@@ -917,12 +950,19 @@ function openQuickEditPTSA(item, clientX, clientY) {
   const countBox = document.getElementById('quickcard-count-box');
   const viaSelect = document.getElementById('quickcard-via');
   const notesInput = document.getElementById('quickcard-notes');
+  const seguro = document.getElementById('quickcard-btn-safezone');
+  const detener = document.getElementById('quickcard-btn-vaf-stop');
+  seguro.hidden = item.type !== 'crew';
+  detener.hidden = item.type !== 'vehicle' || !!item.pendingStart;
+  seguro.textContent = item.inSafeZone ? 'Volver a vía' : 'Zona segura';
+  detener.textContent = item.vehicleStopped ? 'Reanudar VAF' : 'Detener VAF';
   
   title.innerHTML = `<span>${item.type === 'crew' ? '👷' : '🚜'}</span> Editar Trabajo en PTSA <span style="cursor:pointer;" id="quickcard-close">✕</span>`;
   respInput.value = item.responsible || item.vehicleType;
   compSelect.value = item.company || 'Taller Material Rodante';
   radioInput.value = item.radio || 'Ch-01 / Maniobras';
   notesInput.value = item.notes || '';
+  document.getElementById('quickcard-protected-zone').value = item.protectedWorkZone || '';
   viaSelect.value = item.via;
   
   if (item.type === 'crew') {
@@ -949,6 +989,11 @@ function concludeJobPTSA(jobId) {
   item.timeOut = new Date().toLocaleTimeString('es-PE', { hour12: false, hour: '2-digit', minute: '2-digit' });
   item.status = 'CONCLUIDO';
   ptsaState.completedJobs.unshift(item);
+  if (ptsaState.selectedTokenForQuickEdit?.id === item.id) {
+    ptsaState.selectedTokenForQuickEdit = null;
+    document.getElementById('token-quickcard').style.display = 'none';
+  }
+  if (ptsaState.mapSelection?.id === item.id) ptsaState.mapSelection = null;
   
   playSound('1up');
   persistStatePTSA();
@@ -971,14 +1016,17 @@ function removeEntityPTSA(id) {
 function initDockTabsAndSearchPTSA() {
   document.querySelectorAll('.dock-tab').forEach(tab => {
     tab.addEventListener('click', () => {
-      document.querySelectorAll('.dock-tab').forEach(t => t.classList.remove('active'));
-      tab.classList.add('active');
+      document.querySelectorAll('.dock-tab').forEach(t => {
+        t.classList.toggle('active', t === tab);
+        t.setAttribute('aria-pressed', String(t === tab));
+      });
       ptsaState.activeTab = tab.getAttribute('data-tab');
       playSound('click');
       renderTablePTSA();
     });
   });
   
+  document.getElementById('dock-type-filter').addEventListener('change', renderTablePTSA);
   const searchInput = document.getElementById('dock-search-input');
   if (searchInput) {
     searchInput.addEventListener('input', (e) => {
@@ -1002,23 +1050,17 @@ function initDockTabsAndSearchPTSA() {
   }
 }
 
+function escapeYardText(value) {
+  return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 function renderTablePTSA() {
   const tbody = document.getElementById('work-table-body');
   if (!tbody) return;
   tbody.innerHTML = '';
   
-  let rows = [];
-  if (ptsaState.activeTab === 'completed') {
-    rows = ptsaState.completedJobs.map(j => ({ ...j, isCompleted: true }));
-  } else {
-    if (ptsaState.activeTab === 'all' || ptsaState.activeTab === 'crews') {
-      ptsaState.crews.forEach(c => rows.push({ ...c, isCompleted: false }));
-    }
-    if (ptsaState.activeTab === 'all' || ptsaState.activeTab === 'vehicles') {
-      ptsaState.vehicles.forEach(v => rows.push({ ...v, isCompleted: false }));
-    }
-  }
-  
+  let rows = filasBitacoraPorEstado(ptsaState);
+
   if (ptsaState.searchQuery) {
     const q = ptsaState.searchQuery;
     rows = rows.filter(r => {
@@ -1030,40 +1072,94 @@ function renderTablePTSA() {
   }
   
   if (rows.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:18px; color:#64748b;">— Sin registros de trabajos activos en Patio Taller Santa Anita —</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="11" class="work-dock-empty">${mensajeBitacoraVacia(ptsaState)}</td></tr>`;
     return;
   }
   
   rows.forEach(item => {
     const isCrew = item.type === 'crew';
+    const zone = PTSA_WORK_ZONES.find(zone => zone.id === item.via);
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><span class="tag-badge ${item.isCompleted ? 'tag-completed' : (isCrew ? 'tag-crew' : 'tag-vehicle')}">${item.isCompleted ? '✔ Concluido' : (isCrew ? '👷 Cuadrilla' : '🚜 Vehículo')}</span></td>
-      <td><strong>${isCrew ? item.responsible : item.vehicleType}</strong></td>
-      <td>${item.company}</td>
-      <td><span class="tag-badge tag-via-1" style="background:#0284c7; color:#fff;">${item.via}</span></td>
-      <td><strong>${item.zoneLabel}</strong></td>
-      <td><strong style="color:#38bdf8;">${item.radio}</strong></td>
+      <td><strong class="${item.pendingStart ? 'work-waiting-name' : ''}">${escapeYardText(isCrew ? item.responsible : item.vehicleType)}</strong></td>
+      <td>${escapeYardText(item.company)}</td>
+      <td><span class="tag-badge tag-via-1" style="background:#0284c7; color:#fff;">${zone?.label || item.via}</span></td>
+      <td><strong>${escapeYardText(item.zoneLabel)}</strong></td>
+      <td><strong style="color:#38bdf8;">${escapeYardText(item.radio)}</strong></td>
       <td>${isCrew ? `${item.count} pers.` : (item.leader || '—')}</td>
-      <td><span style="color:#10b981; font-weight:bold;">${item.isCompleted ? '✔ Concluido' : '● En Vía'}</span></td>
+      <td><span style="color:${item.pendingStart && !item.isCompleted ? '#94a3b8' : '#10b981'}; font-weight:bold;">${item.isCompleted ? '✔ Concluido' : item.pendingStart ? 'En espera' : item.inSafeZone ? '🛡️ Zona segura' : item.vehicleStopped ? 'VAF detenida' : '● En Vía'}</span></td>
       <td>${item.timeIn || '—'}</td>
       <td>${item.timeOut || 'Pendiente'}</td>
       <td>
         ${!item.isCompleted ? `
-          <button class="btn-table-action" onclick="focusPTSA('${item.via}')">Ver</button>
+          ${item.pendingStart ? `<button class="btn-table-action btn-start-work" onclick="iniciarActividadPTSA('${item.id}')">Iniciar actividad</button>` : ''}
+          ${zone ? `<button class="btn-table-action" onclick="focusPTSA('${item.via}')">Ver</button>`
+            : '<span>Tramo anterior · fuera del plano</span>'}
+          ${isCrew || !item.pendingStart ? `<button class="btn-table-action ${isCrew ? 'btn-safe-zone' : ''}" onclick="cambiarEstadoTrabajoPorIdPTSA('${item.id}')">${isCrew ? item.inSafeZone ? 'Volver a vía' : 'Zona segura' : item.vehicleStopped ? 'Reanudar VAF' : 'Detener VAF'}</button>` : ''}
           <button class="btn-table-action btn-finish-action" onclick="concludeJobPTSA('${item.id}')">Concluir</button>
           <button class="btn-table-action danger" onclick="removeEntityPTSA('${item.id}')">Despejar</button>
         ` : `<span style="color:#64748b;">Archivado</span>`}
       </td>
     `;
+    tr.prepend(tr.lastElementChild);
+    // Acerca estado y hora de inicio al responsable en el panel lateral.
+    const inicio = tr.cells[tr.cells.length - 2];
+    const estado = inicio.previousElementSibling;
+    tr.cells[2].after(estado, inicio);
     tbody.appendChild(tr);
   });
 }
 
+function cambiarEstadoTrabajoPTSA(item) {
+  if (!item) return false;
+  const crew = item.type === 'crew';
+  if (!crew && item.pendingStart) return false;
+  const estado = crew ? 'inSafeZone' : 'vehicleStopped';
+  if (item[estado] && !item.pendingStart) {
+    const resultado = checkPTSAConflict(item.via, item.type, item.id);
+    if (resultado.conflict) {
+      showToast(resultado.reason, 'danger');
+      return false;
+    }
+  }
+
+  item[estado] = !item[estado];
+  if (crew) item.isWorking = false;
+  persistStatePTSA();
+  renderAllPTSA();
+  showToast(crew ? (item.inSafeZone ? 'Cuadrilla en zona segura.' : 'Cuadrilla en vía.') :
+    (item.vehicleStopped ? 'VAF detenida.' : 'VAF en maniobra.'), 'success');
+  return true;
+}
+
+window.cambiarEstadoTrabajoPorIdPTSA = function(id) {
+  const item = [...ptsaState.crews, ...ptsaState.vehicles].find(trabajo => trabajo.id === id);
+  cambiarEstadoTrabajoPTSA(item);
+};
+
+window.iniciarActividadPTSA = function(id) {
+  const item = [...ptsaState.crews, ...ptsaState.vehicles].find(trabajo => trabajo.id === id);
+  if (!item?.pendingStart) return;
+  if (!item.inSafeZone) {
+    const resultado = checkPTSAConflict(item.via, item.type, item.id);
+    if (resultado.conflict) {
+      showToast(resultado.reason, 'danger');
+      return;
+    }
+  }
+  item.pendingStart = false;
+  item.timeIn = new Date().toLocaleTimeString('es-PE', { hour12: false, hour: '2-digit', minute: '2-digit' });
+  persistStatePTSA();
+  renderAllPTSA();
+};
+
 window.focusPTSA = function(viaId) {
-  const trk = PTSA_TRACK_ZONES.find(t => t.id === viaId);
+  const trk = PTSA_WORK_ZONES.find(t => t.id === viaId);
   if (trk) {
-    smoothGlideToPoint((trk.xStart + trk.xEnd) / 2, trk.y);
+    const { x, y } = positionInZonePTSA(trk);
+    selectYardFocusPTSA({ zone: viaId });
+    smoothGlideToPoint(x, y);
     playSound('coin');
   }
 };
@@ -1074,27 +1170,106 @@ function updateCountersPTSA() {
   const compCount = ptsaState.completedJobs.length;
   
   const occupied = new Set();
-  ptsaState.crews.forEach(c => occupied.add(c.via));
-  ptsaState.vehicles.forEach(v => occupied.add(v.via));
+  ptsaState.crews.filter(c => !c.pendingStart && !c.inSafeZone).forEach(c => occupied.add(c.via));
+  ptsaState.vehicles.filter(v => !v.pendingStart).forEach(v => occupied.add(v.via));
   
   document.getElementById('counter-crews').textContent = cCount;
   document.getElementById('counter-vehicles').textContent = vCount;
   document.getElementById('counter-zones').textContent = occupied.size;
   
-  document.getElementById('badge-tab-all').textContent = cCount + vCount;
-  document.getElementById('badge-tab-crews').textContent = cCount;
-  document.getElementById('badge-tab-vehicles').textContent = vCount;
+  const importadas = [...ptsaState.crews, ...ptsaState.vehicles].filter(item => item.pendingStart).length;
+  document.getElementById('badge-tab-active').textContent = cCount + vCount - importadas;
+  document.getElementById('badge-tab-imported').textContent = importadas;
   document.getElementById('badge-tab-completed').textContent = compCount;
 }
 
 // ------------------------------------------------------------------------------
 // 13. CATENARIA Y PARTE DIARIO PTSA
 // ------------------------------------------------------------------------------
+function renderCatenaryMapPTSA() {
+  const surface = document.getElementById('catenary-layer');
+  const tunnels = document.getElementById('yard-tunnel-catenary');
+  const cuts = ptsaState.catenary.deenergizedZones;
+  const ns = 'http://www.w3.org/2000/svg';
+  surface.replaceChildren();
+  tunnels.replaceChildren();
+
+  for (const electrical of ZONAS_CATENARIA_PTSA) {
+    const cut = cuts.includes(electrical.id);
+    const status = cut ? '0 V · Corte' : '1500 V';
+    const chip = document.querySelector(`[data-ptsa-energy="${electrical.id}"]`);
+    chip.classList.toggle('is-cut', cut);
+    chip.querySelector('strong').textContent = status;
+    const sign = document.querySelector(`[data-yard-energy="${electrical.id}"]`);
+    sign.classList.toggle('is-cut', cut);
+    sign.querySelector('text').textContent = `${electrical.label} · ${status}`;
+
+    for (const track of electrical.tracks) {
+      const zone = PTSA_WORK_ZONES.find(item => item.id === track);
+      const geometry = zone.anchor
+        ? [...document.querySelectorAll('#yard-manual path')].map(path => path.getAttribute('d')).join(' ')
+        : zone.path.getAttribute('d');
+      // PTSA's axes are inside the 3× plan. Compensate that scale so the
+      // VP stroke widths, dash lengths and animation speeds match.
+      const pathData = geometry.replace(/-?(?:\d+(?:\.\d*)?|\.\d+)/g, value => String(Number(value) * PTSA_DRAW_SCALE));
+      const group = document.createElementNS(ns, 'g');
+      group.setAttribute('class', 'catenary-sector-group');
+      group.setAttribute('transform', `scale(${1 / PTSA_DRAW_SCALE})`);
+      group.dataset.energyZone = electrical.id;
+      group.dataset.power = cut ? 'off' : 'on';
+      const parts = cut ? ['catenary-cut-line']
+        : ['catenary-corona-arc', 'catenary-plasma-stream', 'catenary-lightning-core'];
+      for (const className of parts) {
+        const path = document.createElementNS(ns, 'path');
+        path.setAttribute('d', pathData);
+        path.setAttribute('class', className);
+        group.appendChild(path);
+      }
+      (zone.isBranch ? tunnels : surface).appendChild(group);
+    }
+  }
+
+  const count = cuts.length;
+  const button = document.getElementById('btn-catenary-panel');
+  button.classList.toggle('ptsa-catenary-cut', count > 0);
+  document.getElementById('catenary-status-text').textContent = count
+    ? `Catenaria · ${count} ${count === 1 ? 'corte' : 'cortes'}`
+    : 'Catenaria · 1500 V';
+}
+
 function initCatenaryControlPTSA() {
   const btn = document.getElementById('btn-catenary-panel');
-  if (btn) btn.addEventListener('click', () => {
-    renderCatenaryGridPTSA();
-    openModalPTSA('modal-catenary');
+  const modal = document.getElementById('modal-catenary');
+  let opener;
+  for (const trigger of [btn, ...document.querySelectorAll('[data-ptsa-energy]')]) {
+    trigger.addEventListener('click', () => {
+      opener = trigger;
+      renderCatenaryGridPTSA();
+      openModalPTSA('modal-catenary');
+      const zone = trigger.dataset.ptsaEnergy;
+      const first = zone ? modal.querySelector(`[data-catenary-zone="${zone}"] button`) : modal.querySelector('[data-close]');
+      first?.focus();
+    });
+  }
+  modal.querySelectorAll('[data-close]').forEach(button => {
+    button.addEventListener('click', () => opener?.focus());
+  });
+  modal.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      modal.classList.remove('active');
+      opener?.focus();
+    }
+    if (event.key !== 'Tab') return;
+    const buttons = modal.querySelectorAll('button');
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   });
   
   const btnAllOn = document.getElementById('btn-catenary-all-on');
@@ -1102,7 +1277,7 @@ function initCatenaryControlPTSA() {
     ptsaState.catenary.deenergizedZones = [];
     playSound('1up');
     persistStatePTSA();
-    renderAllPTSA();
+    renderCatenaryMapPTSA();
     renderCatenaryGridPTSA();
     showToast('⚡ Catenaria PTSA 1500V DC restablecida en todo el patio.', 'success');
   });
@@ -1112,7 +1287,7 @@ function initCatenaryControlPTSA() {
     ptsaState.catenary.deenergizedZones = ZONAS_CATENARIA_PTSA.map(z => z.id);
     playSound('hazard');
     persistStatePTSA();
-    renderAllPTSA();
+    renderCatenaryMapPTSA();
     renderCatenaryGridPTSA();
     showToast('⛔ Corte general de tensión 1500V aplicado en PTSA.', 'danger');
   });
@@ -1127,10 +1302,11 @@ function renderCatenaryGridPTSA() {
     const isCut = ptsaState.catenary.deenergizedZones.includes(z.id);
     const card = document.createElement('div');
     card.className = `catenary-sector-card ${isCut ? 'deenergized' : ''}`;
+    card.dataset.catenaryZone = z.id;
     card.innerHTML = `
       <div class="sector-info">
-        <span class="sector-title">${z.name}</span>
-        <span class="sector-status" style="font-size:9.5px; color:#94a3b8;">${z.sub}</span>
+        <span class="sector-title">${z.label}</span>
+        <span class="ptsa-energy-coverage">${z.coverage}</span>
         <span class="sector-status">${isCut ? '⛔ CORTE 0V' : '⚡ 1500V ENERGIZADO'}</span>
       </div>
       <button class="sector-toggle-btn ${isCut ? 'btn-restore' : 'btn-cut'}">
@@ -1143,8 +1319,9 @@ function renderCatenaryGridPTSA() {
       else ptsaState.catenary.deenergizedZones.push(z.id);
       playSound('coin');
       persistStatePTSA();
-      renderAllPTSA();
+      renderCatenaryMapPTSA();
       renderCatenaryGridPTSA();
+      grid.querySelector(`[data-catenary-zone="${z.id}"] button`)?.focus();
     });
     grid.appendChild(card);
   });
@@ -1190,6 +1367,7 @@ function generateDailySheetPTSA() {
           <th>Radio</th>
           <th>Personal</th>
           <th>Hora Ingreso</th>
+          <th>Zona de trabajo protegida</th>
           <th>Observaciones</th>
         </tr>
       </thead>
@@ -1197,13 +1375,13 @@ function generateDailySheetPTSA() {
   `;
   
   if (ptsaState.crews.length === 0 && ptsaState.vehicles.length === 0) {
-    html += `<tr><td colspan="8" style="text-align:center; padding:12px;">(Sin trabajos activos en Patio Taller al momento del corte)</td></tr>`;
+    html += `<tr><td colspan="9" style="text-align:center; padding:12px;">(Sin trabajos activos en Patio Taller al momento del corte)</td></tr>`;
   } else {
     ptsaState.crews.forEach(c => {
-      html += `<tr><td>👷 Cuadrilla</td><td><strong>${c.responsible}</strong></td><td>${c.via}</td><td>${c.company}</td><td>${c.radio}</td><td>${c.count} pers.</td><td>${c.timeIn}</td><td>${c.notes}</td></tr>`;
+      html += `<tr><td>👷 Cuadrilla</td><td><strong>${escapeYardText(c.responsible)}</strong></td><td>${PTSA_WORK_ZONES.find(zone => zone.id === c.via)?.label || c.via}</td><td>${escapeYardText(c.company)}</td><td>${escapeYardText(c.radio)}</td><td>${c.count} pers.</td><td>${c.timeIn}</td><td>${escapeYardText(c.protectedWorkZone || '—')}</td><td>${escapeYardText(c.notes)}</td></tr>`;
     });
     ptsaState.vehicles.forEach(v => {
-      html += `<tr><td>🚜 Vehículo</td><td><strong>${v.vehicleType}</strong></td><td>${v.via}</td><td>${v.company}</td><td>${v.radio}</td><td>—</td><td>${v.timeIn}</td><td>${v.notes}</td></tr>`;
+      html += `<tr><td>🚜 Vehículo</td><td><strong>${escapeYardText(v.vehicleType)}</strong></td><td>${PTSA_WORK_ZONES.find(zone => zone.id === v.via)?.label || v.via}</td><td>${escapeYardText(v.company)}</td><td>${escapeYardText(v.radio)}</td><td>—</td><td>${v.timeIn}</td><td>${escapeYardText(v.protectedWorkZone || '—')}</td><td>${escapeYardText(v.notes)}</td></tr>`;
     });
   }
   
@@ -1244,6 +1422,8 @@ function openModalPTSA(id) {
 // ------------------------------------------------------------------------------
 function persistStatePTSA() {
   try {
+    asignarVariantesSprite(ptsaState.crews, getCrewModel, 'crew');
+    asignarVariantesSprite(ptsaState.vehicles, getVehicleModel, 'vehicle');
     const payload = {
       crews: ptsaState.crews,
       vehicles: ptsaState.vehicles,
@@ -1265,83 +1445,18 @@ function loadPersistedStatePTSA() {
       if (Array.isArray(data.crews)) ptsaState.crews = data.crews;
       if (Array.isArray(data.vehicles)) ptsaState.vehicles = data.vehicles;
       if (Array.isArray(data.completedJobs)) ptsaState.completedJobs = data.completedJobs;
-      if (data.catenary) ptsaState.catenary = data.catenary;
+      if (data.catenary) ptsaState.catenary = restoreCatenaryPTSA(data.catenary);
+      for (const item of [...ptsaState.crews, ...ptsaState.vehicles]) {
+        const zone = PTSA_WORK_ZONES.find(zone => zone.id === item.via);
+        if (!zone) continue;
+        const point = Number.isFinite(item.x) && Number.isFinite(item.y) ? item : undefined;
+        Object.assign(item, positionInZonePTSA(zone, point));
+      }
     }
   } catch (e) {
     console.warn('Sin datos previos de PTSA');
   }
   
-  // Trabajos semilla representativos en PTSA (Nave de Talleres y Maniobras)
-  if (ptsaState.crews.length === 0 && ptsaState.vehicles.length === 0) {
-    ptsaState.crews = [
-      {
-        id: "CRW-P1001",
-        type: "crew",
-        responsible: "Cuadrilla Torno Bogies #1",
-        company: "Taller Material Rodante",
-        count: 5,
-        radio: "Ch-01 / Maniobras",
-        via: "TK-18",
-        zones: ["TK-18"],
-        zoneLabel: "Vía TK-18 (Nave de Talleres)",
-        xMin: 1850,
-        xEnd: 2640,
-        x: 2150,
-        y: 750,
-        speed: 10,
-        dir: 1,
-        isWorking: true,
-        inSafeZone: false,
-        timeIn: "14:15",
-        notes: "Mantenimiento preventivo de rodadura en foso"
-      },
-      {
-        id: "CRW-P1002",
-        type: "crew",
-        responsible: "Cuadrilla Catenaria PTSA #2",
-        company: "Catenaria y Subestaciones",
-        count: 4,
-        radio: "Ch-01 / Tráfico",
-        via: "TK-35-36",
-        zones: ["TK-35-36"],
-        zoneLabel: "Vías TK-35 / TK-36 (Cochera Exterior)",
-        xMin: 1350,
-        xEnd: 1510,
-        x: 1430,
-        y: 240,
-        speed: 12,
-        dir: 1,
-        isWorking: true,
-        inSafeZone: false,
-        timeIn: "14:20",
-        notes: "Inspección de seccionador +SECA y ménsulas"
-      }
-    ];
-    
-    ptsaState.vehicles = [
-      {
-        id: "VEH-P2001",
-        type: "vehicle",
-        vehicleType: "Dresina Maniobras D-P01",
-        driver: "Operador Patio 1",
-        leader: "Jefe de Maniobras PTSA",
-        company: "Vía y Catenaria PTSA",
-        radio: "Ch-01 / Maniobras",
-        via: "T-05",
-        zones: ["T-05"],
-        zoneLabel: "Vía Inferior Sur T-05",
-        xMin: 1500,
-        xEnd: 2350,
-        x: 1800,
-        y: 845,
-        speed: 16,
-        dir: 1,
-        timeIn: "14:05",
-        notes: "Traslado de repuestos entre almacén y nave"
-      }
-    ];
-    persistStatePTSA();
-  }
 }
 
 function showToast(msg, type = 'info') {

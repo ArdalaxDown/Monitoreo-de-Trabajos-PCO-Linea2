@@ -219,16 +219,18 @@ function renderContextoVP() {
   panel.dataset.selection = vpSelectionId || '';
   const status = document.getElementById('vp-context-status');
   const route = document.getElementById('vp-context-route');
-  const onTrack = appState.crews.filter(crew => !crew.inSafeZone).length;
+  const onTrack = appState.crews.filter(crew => !crew.pendingStart && !crew.inSafeZone).length;
+  const safeCount = appState.crews.filter(crew => !crew.pendingStart && crew.inSafeZone).length;
+  const vehiclesInWork = appState.vehicles.filter(vehicle => !vehicle.pendingStart).length;
   const isVehicle = token?.type === 'vehicle';
   document.getElementById('vp-context-title').textContent =
     token ? (isVehicle ? token.vehicleType : token.responsible) : 'Vía principal';
   route.hidden = !token;
   route.textContent = token ? `${token.via} · ${token.zoneLabel || 'Tramo sin nombre'}` : '';
-  status.dataset.status = token ? (isVehicle ? 'vehicle' : token.inSafeZone ? 'safe' : 'crew') : '';
+  status.dataset.status = token ? (token.pendingStart ? 'pending' : isVehicle ? 'vehicle' : token.inSafeZone ? 'safe' : 'crew') : '';
   status.textContent = token
-    ? (isVehicle ? 'Vehículo en maniobra' : token.inSafeZone ? 'Cuadrilla en zona segura' : 'Cuadrilla en vía')
-    : `${onTrack} cuadrillas en vía · ${appState.crews.length - onTrack} en zona segura · ${appState.vehicles.length} vehículos`;
+    ? (token.pendingStart ? 'En espera de inicio' : isVehicle ? (token.vehicleStopped ? 'VAF detenida' : 'Vehículo en maniobra') : token.inSafeZone ? 'Cuadrilla en zona segura' : 'Cuadrilla en vía')
+    : `${onTrack} cuadrillas en vía · ${safeCount} en zona segura · ${vehiclesInWork} vehículos`;
   document.getElementById('vp-context-clear').hidden = !token;
 
   document.querySelectorAll('#work-span-layer [data-work-id]').forEach(span => {
@@ -263,6 +265,7 @@ function renderWorkSpans() {
   layer.innerHTML = '';
   
   appState.crews.forEach(crew => {
+    if (crew.pendingStart) return;
     if (crew.via === 'D1' || (crew.zones && crew.zones.includes('Z-RAMAL-D1'))) {
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       path.setAttribute('d', 'M 2920,220 L 3010,22');
@@ -323,6 +326,7 @@ function renderWorkSpans() {
   });
   
   appState.vehicles.forEach(veh => {
+    if (veh.pendingStart) return;
     if (veh.via === 'D1' || (veh.zones && veh.zones.includes('Z-RAMAL-D1'))) {
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       path.setAttribute('d', 'M 2920,220 L 3010,22');
@@ -412,7 +416,7 @@ function renderEntitiesDOM() {
       yPos = crew.inSafeZone ? (crew.via === "V1" ? 370 : 172) : (crew.via === "V1" ? 330 : 220);
     }
     const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-    g.setAttribute("class", "crew-token");
+    g.setAttribute("class", crew.pendingStart ? "crew-token pending-activity" : "crew-token");
     g.setAttribute("id", `token-${crew.id}`);
     g.setAttribute("transform", `translate(${xCrew}, ${yPos})`);
     g.setAttribute("data-id", crew.id);
@@ -422,7 +426,7 @@ function renderEntitiesDOM() {
 
     g.innerHTML = `
       <rect class="token-hitbox" x="-30" y="-40" width="60" height="60" fill="transparent" style="pointer-events:all; cursor:pointer;" />
-      ${colorGrupoPermiso(crew) ? `<ellipse cx="0" cy="15" rx="22" ry="5.5" fill="none" stroke="${colorGrupoPermiso(crew)}" stroke-width="2.2" stroke-dasharray="6 3" style="pointer-events:none;" />` : ''}
+      ${colorGrupoPermiso(crew) ? `<ellipse cx="0" cy="15" rx="22" ry="5.5" fill="none" stroke="${colorContornoTrabajo(crew, colorGrupoPermiso(crew))}" stroke-width="2.2" stroke-dasharray="6 3" style="pointer-events:none;" />` : ''}
       <!-- Sombra de contacto sobre el riel/balasto (Grounded Shadow) -->
       <ellipse cx="0" cy="15.5" rx="13" ry="3" fill="rgba(2, 6, 23, 0.82)" style="pointer-events:none;" />
 
@@ -458,17 +462,11 @@ function renderEntitiesDOM() {
         ${crewSpriteHtml ? renderCrewRoleAccessory(crew, crewModelIdx) : ''}
       </g>
 
-      <!-- Globo de Emote Retro / Acción Especial de Videojuego -->
-      <g class="crew-retro-bubble" id="retro-bubble-${crew.id}" style="display:none; pointer-events:none;" transform="translate(0, -82)">
-        <path d="M -26,-22 L 26,-22 Q 30,-22 30,-18 L 30,6 Q 30,10 26,10 L 4,10 L 0,16 L -4,10 L -26,10 Q -30,10 -30,6 L -30,-18 Q -30,-22 -26,-22 Z" fill="#090d16" stroke="#f59e0b" stroke-width="1.8" />
-        <g class="bubble-content-slot" id="bubble-slot-${crew.id}"></g>
-      </g>
-
       <!-- Cartela con Datos y Estado -->
-      <rect x="-72" y="-58" width="144" height="18" rx="4" fill="#070d17" fill-opacity="0.94" stroke="${crew.inSafeZone ? "#10b981" : "#f59e0b"}" stroke-width="1.4" style="pointer-events:none;" />
-      ${colorGrupoPermiso(crew) ? `<rect x="-72" y="-58" width="6" height="18" rx="2" fill="${colorGrupoPermiso(crew)}" style="pointer-events:none;" />` : ''}
+      <rect x="-72" y="-58" width="144" height="18" rx="4" fill="#070d17" fill-opacity="0.94" stroke="${colorContornoTrabajo(crew, crew.inSafeZone ? "#10b981" : "#f59e0b")}" stroke-width="1.4" style="pointer-events:none;" />
+      ${colorGrupoPermiso(crew) ? `<rect x="-72" y="-58" width="6" height="18" rx="2" fill="${colorContornoTrabajo(crew, colorGrupoPermiso(crew))}" style="pointer-events:none;" />` : ''}
       <text class="crew-status-label" x="0" y="-45" fill="#ffffff" font-size="9" font-weight="bold" font-family="monospace" text-anchor="middle" style="pointer-events:none;">
-        ${crew.inSafeZone ? "🛡️ " + crew.responsible.slice(0, 11) + " [Andén]" : "👷 " + crew.responsible.slice(0, 11) + " (" + (crew.count || "?") + "p)"}
+        ${crew.pendingStart ? crew.responsible.slice(0, 16) : crew.inSafeZone ? "🛡️ " + crew.responsible.slice(0, 11) + " [Andén]" : "👷 " + crew.responsible.slice(0, 11) + " (" + (crew.count || "?") + "p)"}
       </text>
     `;
     
@@ -566,8 +564,10 @@ function renderEntitiesDOM() {
       const gBadge = document.createElementNS("http://www.w3.org/2000/svg", "g");
       gBadge.setAttribute("class", "multicrew-badge");
       gBadge.setAttribute("transform", `translate(${centerX}, ${yPos})`);
-      gBadge.setAttribute("title", "Múltiples cuadrillas a pie coexistiendo. Toca para ver detalle.");
-      
+      gBadge.setAttribute('role', 'button');
+      gBadge.setAttribute('tabindex', '0');
+      gBadge.setAttribute('aria-label', `Ver ${group.length} cuadrillas en ${firstCrew.via}`);
+
       gBadge.innerHTML = `
         <rect x="-65" y="-10" width="130" height="20" rx="10" fill="#0284c7" stroke="#38bdf8" stroke-width="1.5" />
         <text x="0" y="4" fill="#ffffff" font-size="9" font-weight="900" font-family="sans-serif" text-anchor="middle">
@@ -575,12 +575,17 @@ function renderEntitiesDOM() {
         </text>
       `;
       
-      gBadge.addEventListener("click", (e) => {
-        e.stopPropagation();
-        playSound("coin");
-        showMultiCrewPopover(group, e.clientX, e.clientY);
+      function abrirLista(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        playSound('coin');
+        showMultiCrewPopover(group, gBadge);
+      }
+      gBadge.addEventListener('click', abrirLista);
+      gBadge.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') abrirLista(event);
       });
-      
+
       badgesLayer.appendChild(gBadge);
     }
   });
@@ -600,7 +605,7 @@ function renderEntitiesDOM() {
       yPos = veh.via === "V1" ? 330 : 220;
     }
     const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-    g.setAttribute("class", "vehicle-token");
+    g.setAttribute("class", veh.pendingStart ? "vehicle-token pending-activity" : veh.vehicleStopped ? "vehicle-token yard-token-stopped" : "vehicle-token");
     g.setAttribute("id", `token-${veh.id}`);
     g.setAttribute("transform", `translate(${xVeh}, ${yPos})`);
     g.setAttribute("data-id", veh.id);
@@ -633,9 +638,9 @@ function renderEntitiesDOM() {
       </g>
       
       <!-- Cartela informativa de vehiculo -->
-      <rect x="-70" y="${-36 + vehLabelOffset}" width="140" height="17" rx="3.5" fill="#0a121e" stroke="#38bdf8" stroke-width="1.3" style="pointer-events:none;" />
+      <rect x="-70" y="${-36 + vehLabelOffset}" width="140" height="17" rx="3.5" fill="#0a121e" stroke="${colorContornoTrabajo(veh, "#38bdf8")}" stroke-width="1.3" style="pointer-events:none;" />
       <text class="veh-status-label" x="0" y="${-24 + vehLabelOffset}" fill="#38bdf8" font-size="9" font-weight="bold" font-family="monospace" text-anchor="middle" style="pointer-events:none;">
-        🚜 ${vehLabel.slice(0, 16)}
+        🚜 ${vehLabel.slice(0, 16)}${veh.vehicleStopped ? ' · Detenida' : ''}
       </text>
     `;
     

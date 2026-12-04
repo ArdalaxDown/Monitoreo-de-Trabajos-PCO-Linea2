@@ -17,12 +17,13 @@ document.addEventListener('DOMContentLoaded', () => {
   initReportAndExport();
   initDailySheetModal();
   initCatenaryControl();
-  initDockToggle();
+  initWorkDock();
   initEasterEggs();
   initTokenContextMenu();
   
   document.getElementById('vp-context-clear')
     .addEventListener('click', () => seleccionarTrabajoVP(null));
+  BranchWork.init('VP');
   loadPersistedState();
   renderAll();
   initAnimationEngine();
@@ -102,14 +103,17 @@ function closeModal(modalId) {
 function initDockTabsAndSearch() {
   document.querySelectorAll('.dock-tab').forEach(tab => {
     tab.addEventListener('click', () => {
-      document.querySelectorAll('.dock-tab').forEach(t => t.classList.remove('active'));
-      tab.classList.add('active');
+      document.querySelectorAll('.dock-tab').forEach(t => {
+        t.classList.toggle('active', t === tab);
+        t.setAttribute('aria-pressed', String(t === tab));
+      });
       appState.activeTab = tab.getAttribute('data-tab');
       playSound('click');
       renderTable();
     });
   });
   
+  document.getElementById('dock-type-filter').addEventListener('change', renderTable);
   const searchInput = document.getElementById('dock-search-input');
   searchInput.addEventListener('input', (e) => {
     appState.searchQuery = e.target.value.toLowerCase().trim();
@@ -121,19 +125,8 @@ function renderTable() {
   const tbody = document.getElementById('work-table-body');
   tbody.innerHTML = '';
   
-  let rows = [];
-  
-  if (appState.activeTab === 'completed') {
-    rows = appState.completedJobs.map(j => ({ ...j, isCompleted: true }));
-  } else {
-    if (appState.activeTab === 'all' || appState.activeTab === 'crews') {
-      appState.crews.forEach(c => rows.push({ ...c, category: 'crew', isCompleted: false }));
-    }
-    if (appState.activeTab === 'all' || appState.activeTab === 'vehicles') {
-      appState.vehicles.forEach(v => rows.push({ ...v, category: 'vehicle', isCompleted: false }));
-    }
-  }
-  
+  let rows = filasBitacoraPorEstado(appState);
+
   if (appState.searchQuery) {
     const q = appState.searchQuery;
     rows = rows.filter(item => {
@@ -147,10 +140,7 @@ function renderTable() {
   }
   
   if (rows.length === 0) {
-    const msg = appState.activeTab === 'completed'
-      ? '— No hay trabajos concluidos archivados en esta guardia —'
-      : '— Vía Principal despejada o no hay registros que coincidan con la búsqueda —';
-    tbody.innerHTML = `<tr><td colspan="12" style="text-align:center; padding:18px; color:#64748b;">${msg}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="12" class="work-dock-empty">${mensajeBitacoraVacia(appState)}</td></tr>`;
     return;
   }
   
@@ -166,6 +156,7 @@ function renderTable() {
     const tramosHtml = items.length > 1 && new Set(items.map(i => i.zoneLabel)).size > 1
       ? items.map(i => `<strong>${i.via}:</strong> ${i.zoneLabel}`).join('<br>')
       : `<strong>${item.zoneLabel || 'Tramo asignado'}</strong>`;
+    const espera = items.find(trabajo => trabajo.pendingStart);
     const punto = isCrew && colorGrupoPermiso(item) ? ` <span style="color:${colorGrupoPermiso(item)}">●</span>` : '';
     
     tr.innerHTML = `
@@ -174,9 +165,9 @@ function renderTable() {
           ${isCompleted ? '✔ Concluido' : (isCrew ? (item.inSafeZone ? '🛡️ En Andén' : '👷 Cuadrilla') : '🚜 Vehículo')}
         </span>
       </td>
-      <td><strong>${isCrew ? item.responsible : item.vehicleType}</strong>${punto}</td>
+      <td><strong class="${espera ? 'work-waiting-name' : ''}">${isCrew ? item.responsible : item.vehicleType}</strong>${punto}</td>
       <td><strong style="color:#fde68a;">${item.ot || '—'}</strong></td>
-      <td>${item.company || (isCrew ? 'Mantenimiento Vía' : 'Vía y Catenaria')}</td>
+      <td>${spcoEsc(item.company || (isCrew ? 'Mantenimiento Vía' : 'Vía y Catenaria'))}</td>
       <td>${viaHtml}</td>
       <td>${tramosHtml}</td>
       <td><strong style="color:#38bdf8;">${item.radio}</strong></td>
@@ -184,7 +175,7 @@ function renderTable() {
       <td>
         ${isCompleted 
           ? '<span style="color:#10b981; font-weight:bold;">✔ Concluido</span>' 
-          : (isCrew && item.inSafeZone 
+          : espera ? '<span class="work-waiting-name">En espera</span>' : item.vehicleStopped ? '<span style="color:#facc85; font-weight:bold;">VAF detenida</span>' : (isCrew && item.inSafeZone
               ? '<span style="color:#2dd4bf; font-weight:bold;">🛡️ Andén Seguro</span>' 
               : '<span style="color:#38bdf8; font-weight:bold;">● En Vía</span>')}
       </td>
@@ -192,15 +183,17 @@ function renderTable() {
       <td><strong style="color:${isCompleted ? '#a7f3d0' : '#94a3b8'};">${item.timeOut || (isCompleted ? '—' : 'Pendiente')}</strong></td>
       <td>
         ${!isCompleted ? `
+          ${espera ? `<button class="btn-table-action btn-start-work" onclick="iniciarActividadVP('${espera.id}')">Iniciar actividad</button>` : ''}
           <button class="btn-table-action" onclick="filaVer('${item.id}')" title="Centrar en el mapa">Ver</button>
           <button class="btn-table-action" onclick="filaEditar('${item.id}', event)" title="Editar datos completos">Editar</button>
           <button class="btn-table-action btn-move-action" onclick="filaMover('${item.id}', event)" title="Reubicar o ampliar cantones en el plano">📍 Mover</button>
           ${isCrew ? `<button class="btn-table-action btn-safe-zone ${item.inSafeZone ? 'active-safe' : ''}" onclick="filaAndén('${item.id}', event)" title="Mover a Andén / Zona Segura">${item.inSafeZone ? '🚶 A Vía' : '🛡️ Andén'}</button>` : ''}
+          ${!isCrew && !item.pendingStart ? `<button class="btn-table-action" onclick="cambiarEstadoVehiculoVP('${item.id}')">${item.vehicleStopped ? 'Reanudar VAF' : 'Detener VAF'}</button>` : ''}
           <button class="btn-table-action btn-finish-action" onclick="filaConcluir('${item.id}')" title="Concluir trabajo">✔ Concluir</button>
           <button class="btn-table-action danger" onclick="filaDespejar('${item.id}')" title="Despejar">Despejar</button>
         ` : `
-          <button class="btn-table-action" onclick="reopenCompletedJob('${item.id}')" title="Reabrir a Vía Principal">Reabrir</button>
-          <button class="btn-table-action danger" onclick="deleteCompletedJob('${item.id}')" title="Eliminar del archivo">Borrar</button>
+          ${items.map(trabajo => `<button class="btn-table-action" onclick="reopenCompletedJob('${trabajo.id}')" title="Reabrir ${trabajo.via}">Reabrir${items.length > 1 ? ' ' + trabajo.via : ''}</button>
+          <button class="btn-table-action danger" onclick="deleteCompletedJob('${trabajo.id}')" title="Eliminar del archivo ${trabajo.via}">Borrar${items.length > 1 ? ' ' + trabajo.via : ''}</button>`).join('')}
         `}
       </td>
     `;
@@ -212,20 +205,55 @@ function renderTable() {
       });
     }
     
+    tr.prepend(tr.lastElementChild);
+    // Acerca estado y hora de inicio al responsable en el panel lateral.
+    const inicio = tr.cells[tr.cells.length - 2];
+    const estado = inicio.previousElementSibling;
+    tr.cells[2].after(estado, inicio);
     tbody.appendChild(tr);
   });
 }
 
 // Una fila por trabajo: fichas del mismo permiso y responsable (ej. V1 y V2) se muestran juntas
+window.iniciarActividadVP = function(id) {
+  const pendientes = miembrosGrupoTrabajo(id).filter(item => item.pendingStart);
+  if (!pendientes.length) return;
+  const ocupacion = {
+    crews: appState.crews.filter(item => !item.pendingStart),
+    vehicles: appState.vehicles.filter(item => !item.pendingStart)
+  };
+  for (const item of pendientes) {
+    if (!item.inSafeZone) {
+      const resultado = checkZonesConflict(item.zones, item.via, item.type, item.id, ocupacion);
+      if (resultado.conflict) {
+        showToast(resultado.reason, 'danger');
+        return;
+      }
+    }
+    ocupacion[item.type === 'crew' ? 'crews' : 'vehicles'].push(item);
+  }
+  const ahora = new Date();
+  const hora = ahora.toLocaleTimeString('es-PE', { hour12: false, hour: '2-digit', minute: '2-digit' });
+  for (const item of pendientes) {
+    item.pendingStart = false;
+    item.timeIn = hora;
+    appState.historyLog.push({
+      timestamp: ahora.toISOString(), action: 'INICIO_ACTIVIDAD',
+      detail: `${item.responsible || item.vehicleType} · ${item.zoneLabel} (${item.via})`
+    });
+  }
+  persistState();
+  renderAll();
+};
+
 function claveFilaTrabajo(e) {
   return e.ot ? `${e.type}|${e.ot}|${e.responsible || e.vehicleType}` : `solo|${e.id}`;
 }
 
 function agruparFilasTabla(rows) {
-  if (appState.activeTab === 'completed') return rows.map(r => ({ base: r, items: [r] }));
   const mapa = new Map();
   rows.forEach(r => {
-    const k = claveFilaTrabajo(r);
+    const k = r.isCompleted ? (r.grupoCierre || r.id) : claveFilaTrabajo(r);
     if (!mapa.has(k)) mapa.set(k, { base: r, items: [] });
     mapa.get(k).items.push(r);
   });
@@ -250,11 +278,11 @@ window.filaVer = function(id) { focusEntityOnMap(id); };
 window.filaEditar = function(id, event) {
   if (event) event.stopPropagation();
   const grupo = miembrosGrupoTrabajo(id);
-  pedirAlcanceVias('Editar trabajo', 'Elige la vía que vas a editar.', grupo, sel => {
-    if (!sel.length) return;
-    editEntityFromTable(sel[0].id, event);
-    appState.editarGrupoIds = null;
-  });
+  const seleccionado = grupo.find(item => item.id === id);
+  if (!seleccionado) return;
+  editEntityFromTable(seleccionado.id, event);
+  // Los campos de identificación pertenecen al mismo trabajo en ambas vías.
+  appState.editarGrupoIds = grupo.map(item => item.id);
 };
 
 window.filaMover = function(id, event) {
@@ -274,11 +302,11 @@ window.filaAndén = function(id, event) {
   });
 };
 
-window.filaConcluir = function(id) {
-  pedirAlcanceVias('Concluir trabajo', 'Elige la vía que se archiva como concluida.', miembrosGrupoTrabajo(id), sel => {
-    const curTime = new Date().toLocaleTimeString('es-PE', { hour12: false, hour: '2-digit', minute: '2-digit' });
-    sel.forEach(m => concludeWorkJob(m.id, curTime, m.notes || 'Trabajo concluido desde tabla'));
-  });
+window.filaConcluir = function(id, hora, notas) {
+  const grupo = miembrosGrupoTrabajo(id);
+  pedirAlcanceVias('Concluir trabajo', 'Elige qué vías o ramales del trabajo vas a concluir.', grupo, seleccion => {
+    concluirTrabajosVP(seleccion.map(item => item.id), hora, notas);
+  }, true);
 };
 
 window.filaDespejar = function(id) {
@@ -293,8 +321,8 @@ function propagarEdicionGrupo(token) {
   appState.editarGrupoIds = null;
   if (!ids || !ids.includes(token.id)) return;
   const campos = token.type === 'crew'
-    ? ['responsible', 'company', 'radio', 'count', 'timeIn', 'timeOut', 'notes']
-    : ['vehicleType', 'company', 'radio', 'timeIn', 'timeOut', 'notes'];
+    ? ['responsible', 'company', 'radio', 'count', 'timeIn', 'timeOut', 'notes', 'protectedWorkZone']
+    : ['vehicleType', 'company', 'radio', 'timeIn', 'timeOut', 'notes', 'protectedWorkZone'];
   const todas = [...appState.crews, ...appState.vehicles];
   ids.filter(id => id !== token.id).forEach(id => {
     const o = todas.find(x => x.id === id);
@@ -341,24 +369,23 @@ window.deleteCompletedJob = function(jobId) {
 function updateCounters() {
   const crewCount = appState.crews.length;
   const vehicleCount = appState.vehicles.length;
-  const completedCount = appState.completedJobs.length;
+  const completedCount = new Set(appState.completedJobs.map(item => item.grupoCierre || item.id)).size;
   
   const occupiedZones = new Set();
   appState.crews.forEach(c => {
-    if (!c.inSafeZone) c.zones.forEach(z => occupiedZones.add(z));
+    if (!c.pendingStart && !c.inSafeZone) c.zones.forEach(z => occupiedZones.add(z));
   });
-  appState.vehicles.forEach(v => v.zones.forEach(z => occupiedZones.add(z)));
+  appState.vehicles.filter(v => !v.pendingStart).forEach(v => v.zones.forEach(z => occupiedZones.add(z)));
   
   document.getElementById('counter-crews').textContent = crewCount;
   document.getElementById('counter-vehicles').textContent = vehicleCount;
   document.getElementById('counter-zones').textContent = occupiedZones.size;
   
-  document.getElementById('badge-tab-all').textContent = crewCount + vehicleCount;
-  document.getElementById('badge-tab-crews').textContent = crewCount;
-  document.getElementById('badge-tab-vehicles').textContent = vehicleCount;
-  
-  const compBadge = document.getElementById('badge-tab-completed');
-  if (compBadge) compBadge.textContent = completedCount;
+  const trabajos = [...appState.crews, ...appState.vehicles];
+  const contar = enEspera => new Set(trabajos.filter(item => !!item.pendingStart === enEspera).map(claveFilaTrabajo)).size;
+  document.getElementById('badge-tab-active').textContent = contar(false);
+  document.getElementById('badge-tab-imported').textContent = contar(true);
+  document.getElementById('badge-tab-completed').textContent = completedCount;
 }
 
 // ------------------------------------------------------------------------------
@@ -391,7 +418,7 @@ window.removeCrew = function(crewId) {
     });
     
     const popover = document.getElementById('multicrew-popover');
-    if (popover) popover.style.display = 'none';
+    if (popover) popover.hidden = true;
     const card = document.getElementById('token-quickcard');
     if (card) card.style.display = 'none';
     
@@ -454,6 +481,29 @@ function initDailySheetModal() {
   }
 }
 
+function datosReporteVP() {
+  const activos = items => agruparFilasTabla(items.filter(item => !item.pendingStart));
+  const crews = activos(appState.crews);
+  return {
+    crews,
+    vehicles: activos(appState.vehicles),
+    completed: agruparFilasTabla(appState.completedJobs.map(item => ({ ...item, isCompleted: true }))),
+    totalPersonal: crews.reduce((total, fila) => total + Math.max(0, ...fila.items.map(item => Number(item.count) || 0)), 0)
+  };
+}
+
+function datosPorVia(items, leer) {
+  const valores = items.map(item => leer(item) || '—');
+  if (new Set(valores).size === 1) return valores[0];
+  return items.map((item, i) => `${item.via}: ${valores[i]}`).join(' · ');
+}
+
+function insigniasReporteVias(items) {
+  return [...new Set(items.map(item => item.via))].map(via =>
+    `<span class="sheet-badge ${via === 'V1' ? 'sheet-badge-v1' : 'sheet-badge-v2'}">${spcoEsc(via)}</span>`
+  ).join(' ');
+}
+
 function generateDailySheetHTML() {
   const container = document.getElementById('printable-daily-sheet');
   if (!container) return;
@@ -471,9 +521,8 @@ function generateDailySheetHTML() {
     shiftName = 'TURNO 3 (NOCHE: 22:00 - 06:00 - MANTENIMIENTO)';
   }
   
-  let totalPersonal = 0;
-  appState.crews.forEach(c => totalPersonal += (c.count || 0));
-  
+  const { crews, vehicles, completed, totalPersonal } = datosReporteVP();
+
   let html = `
     <!-- Cabecera Oficial Metro de Lima Línea 2 -->
     <div class="official-sheet-header">
@@ -512,10 +561,10 @@ function generateDailySheetHTML() {
 
     <!-- Resumen Cuantitativo -->
     <div style="display:flex; justify-content:space-between; background:#e2e8f0; padding:8px 14px; border-radius:4px; margin-bottom:14px; font-size:11px; font-weight:bold;">
-      <span>Cuadrillas en Vía: ${appState.crews.length}</span>
-      <span>Vehículos Auxiliares: ${appState.vehicles.length}</span>
+      <span>Cuadrillas en Vía: ${crews.length}</span>
+      <span>Vehículos Auxiliares: ${vehicles.length}</span>
       <span>Total Personal Desplegado: ${totalPersonal} operarios</span>
-      <span>Trabajos Concluidos: ${appState.completedJobs.length}</span>
+      <span>Trabajos Concluidos: ${completed.length}</span>
     </div>
 
     <!-- SECCIÓN 1: TRABAJOS ACTIVOS EN VÍA AL CORTE -->
@@ -532,45 +581,48 @@ function generateDailySheetHTML() {
           <th>Radio TETRA</th>
           <th style="width:50px;">Personal</th>
           <th style="width:65px;">Hora Ingreso</th>
+          <th>Zona de trabajo protegida</th>
           <th>Observaciones de Tarea</th>
         </tr>
       </thead>
       <tbody>
   `;
   
-  if (appState.crews.length === 0 && appState.vehicles.length === 0) {
-    html += `<tr><td colspan="10" style="text-align:center; padding:12px; color:#64748b;">(Sin trabajos activos en vía principal al momento del corte de guardia)</td></tr>`;
+  if (crews.length === 0 && vehicles.length === 0) {
+    html += `<tr><td colspan="11" style="text-align:center; padding:12px; color:#64748b;">(Sin trabajos activos en vía principal al momento del corte de guardia)</td></tr>`;
   } else {
-    appState.crews.forEach(c => {
+    crews.forEach(({ base: c, items }) => {
       html += `
         <tr>
-          <td><span class="sheet-badge sheet-badge-crew">${c.inSafeZone ? '🛡️ En Andén' : '👷 Cuadrilla'}</span></td>
-          <td><strong>${c.responsible}</strong></td>
-          <td><strong>${c.ot || '—'}</strong></td>
-          <td>${c.company}</td>
-          <td><span class="sheet-badge ${c.via === 'V1' ? 'sheet-badge-v1' : 'sheet-badge-v2'}">${c.via}</span></td>
-          <td>${c.zoneLabel}</td>
-          <td><strong>${c.radio}</strong></td>
-          <td>${c.count || '?'} pers.</td>
-          <td>${c.timeIn}</td>
-          <td>${c.inSafeZone ? 'En zona segura de andén (vía despejada)' : (c.notes || 'Mantenimiento de infraestructura')}</td>
+          <td><span class="sheet-badge sheet-badge-crew">${items.every(item => item.inSafeZone) ? '🛡️ En Andén' : '👷 Cuadrilla'}</span></td>
+          <td><strong>${spcoEsc(c.responsible)}</strong></td>
+          <td><strong>${spcoEsc(c.ot || '—')}</strong></td>
+          <td>${spcoEsc(c.company)}</td>
+          <td>${insigniasReporteVias(items)}</td>
+          <td>${spcoEsc(datosPorVia(items, item => item.zoneLabel))}</td>
+          <td><strong>${spcoEsc(datosPorVia(items, item => item.radio))}</strong></td>
+          <td>${spcoEsc(datosPorVia(items, item => `${item.count || '?'} pers.`))}</td>
+          <td>${spcoEsc(datosPorVia(items, item => item.timeIn))}</td>
+          <td>${spcoEsc(datosPorVia(items, item => item.protectedWorkZone))}</td>
+          <td>${spcoEsc(datosPorVia(items, item => item.inSafeZone ? ['En zona segura de andén', item.notes].filter(Boolean).join(' · ') : item.notes || 'Mantenimiento de infraestructura'))}</td>
         </tr>
       `;
     });
     
-    appState.vehicles.forEach(v => {
+    vehicles.forEach(({ base: v, items }) => {
       html += `
         <tr>
           <td><span class="sheet-badge sheet-badge-veh">🚜 Vehículo</span></td>
-          <td><strong>${v.vehicleType}</strong></td>
-          <td><strong>${v.ot || '—'}</strong></td>
-          <td>${v.company}</td>
-          <td><span class="sheet-badge ${v.via === 'V1' ? 'sheet-badge-v1' : 'sheet-badge-v2'}">${v.via}</span></td>
-          <td>${v.zoneLabel}</td>
-          <td><strong>${v.radio}</strong></td>
-          <td>${v.driver || 'Operador'}</td>
-          <td>${v.timeIn}</td>
-          <td>${v.notes || 'Maniobra auxiliar en vía'}</td>
+          <td><strong>${spcoEsc(v.vehicleType)}</strong></td>
+          <td><strong>${spcoEsc(v.ot || '—')}</strong></td>
+          <td>${spcoEsc(v.company)}</td>
+          <td>${insigniasReporteVias(items)}</td>
+          <td>${spcoEsc(datosPorVia(items, item => item.zoneLabel))}</td>
+          <td><strong>${spcoEsc(datosPorVia(items, item => item.radio))}</strong></td>
+          <td>${spcoEsc(v.driver || 'Operador')}</td>
+          <td>${spcoEsc(datosPorVia(items, item => item.timeIn))}</td>
+          <td>${spcoEsc(datosPorVia(items, item => item.protectedWorkZone))}</td>
+          <td>${spcoEsc(datosPorVia(items, item => item.notes || 'Maniobra auxiliar en vía'))}</td>
         </tr>
       `;
     });
@@ -594,29 +646,31 @@ function generateDailySheetHTML() {
           <th style="width:65px;">Hora Ingreso</th>
           <th style="width:65px;">Hora Salida</th>
           <th>Estado Despeje</th>
+          <th>Zona de trabajo protegida</th>
           <th>Informe / Observaciones</th>
         </tr>
       </thead>
       <tbody>
   `;
   
-  if (appState.completedJobs.length === 0) {
-    html += `<tr><td colspan="10" style="text-align:center; padding:12px; color:#64748b;">(Sin trabajos terminados registrados durante este turno)</td></tr>`;
+  if (completed.length === 0) {
+    html += `<tr><td colspan="11" style="text-align:center; padding:12px; color:#64748b;">(Sin trabajos terminados registrados durante este turno)</td></tr>`;
   } else {
-    appState.completedJobs.forEach(j => {
+    completed.forEach(({ base: j, items }) => {
       const isCrew = j.type === 'crew' || j.category === 'crew';
       html += `
         <tr>
           <td><span class="sheet-badge ${isCrew ? 'sheet-badge-crew' : 'sheet-badge-veh'}">${isCrew ? '👷 Cuadrilla' : '🚜 Vehículo'}</span></td>
-          <td><strong>${isCrew ? j.responsible : j.vehicleType}</strong></td>
-          <td><strong>${j.ot || '—'}</strong></td>
-          <td>${j.company}</td>
-          <td><span class="sheet-badge ${j.via === 'V1' ? 'sheet-badge-v1' : 'sheet-badge-v2'}">${j.via}</span></td>
-          <td>${j.zoneLabel}</td>
-          <td>${j.timeIn || '—'}</td>
-          <td><strong>${j.timeOut || '—'}</strong></td>
+          <td><strong>${spcoEsc(isCrew ? j.responsible : j.vehicleType)}</strong></td>
+          <td><strong>${spcoEsc(j.ot || '—')}</strong></td>
+          <td>${spcoEsc(j.company)}</td>
+          <td>${insigniasReporteVias(items)}</td>
+          <td>${spcoEsc(datosPorVia(items, item => item.zoneLabel))}</td>
+          <td>${spcoEsc(datosPorVia(items, item => item.timeIn))}</td>
+          <td><strong>${spcoEsc(datosPorVia(items, item => item.timeOut))}</strong></td>
           <td><span style="color:#15803d; font-weight:bold;">✔ Vía Despejada</span></td>
-          <td>${j.notes || 'Conforme sin novedades'}</td>
+          <td>${spcoEsc(datosPorVia(items, item => item.protectedWorkZone))}</td>
+          <td>${spcoEsc(datosPorVia(items, item => item.notes || 'Conforme sin novedades'))}</td>
         </tr>
       `;
     });
@@ -824,55 +878,57 @@ function generateShiftReport() {
   const dateStr = now.toLocaleDateString('es-PE', { year: 'numeric', month: 'long', day: 'numeric' });
   const timeStr = now.toLocaleTimeString('es-PE', { hour12: false });
   
-  let totalPersonal = 0;
-  appState.crews.forEach(c => totalPersonal += (c.count || 0));
+  const { crews, vehicles, completed, totalPersonal } = datosReporteVP();
   
   let txt = `========================================================================================\n`;
   txt += `           METRO DE LIMA - LÍNEA 2 | ACTA DE TRABAJOS EN VÍA PRINCIPAL (OCIR ATS)        \n`;
   txt += `========================================================================================\n`;
   txt += `FECHA DE GENERACIÓN : ${dateStr} - ${timeStr}\n`;
   txt += `TRAMO OPERATIVO     : ETAPA 1A (E20 Evitamiento - E24 Mercado Santa Anita)\n`;
-  txt += `TOTAL CUADRILLAS EN VÍA : ${appState.crews.length} (${totalPersonal} operarios en total)\n`;
-  txt += `TOTAL VEHÍCULOS EN VÍA  : ${appState.vehicles.length}\n`;
-  txt += `TOTAL TRABAJOS CONCLUIDOS : ${appState.completedJobs.length}\n`;
+  txt += `TOTAL CUADRILLAS EN VÍA : ${crews.length} (${totalPersonal} operarios en total)\n`;
+  txt += `TOTAL VEHÍCULOS EN VÍA  : ${vehicles.length}\n`;
+  txt += `TOTAL TRABAJOS CONCLUIDOS : ${completed.length}\n`;
   txt += `----------------------------------------------------------------------------------------\n\n`;
   
   txt += `1. DETALLE DE CUADRILLAS A PIE EN VÍA PRINCIPAL:\n`;
-  if (appState.crews.length === 0) {
+  if (crews.length === 0) {
     txt += `   (Sin cuadrillas activas al momento del corte)\n\n`;
   } else {
-    appState.crews.forEach((c, i) => {
-      txt += `   [#${i + 1}] Responsable : ${c.responsible.padEnd(22)} | Cant: ${String(c.count || '?').padStart(2)} pers. | Radio TETRA: ${c.radio}\n`;
+    crews.forEach(({ base: c, items }, i) => {
+      txt += `   [#${i + 1}] Responsable : ${c.responsible.padEnd(22)} | Cant: ${datosPorVia(items, item => item.count || '?')} pers. | Radio TETRA: ${c.radio}\n`;
       txt += `        Empresa     : ${c.company}\n`;
-      txt += `        Tramos      : ${c.zoneLabel} (${c.via})\n`;
-      txt += `        Estado      : ${c.inSafeZone ? 'En Andén (Zona Segura)' : 'En vía activa'} | Ingreso: ${c.timeIn} | Obs: ${c.notes || '—'}\n`;
+      txt += `        Tramos      : ${datosPorVia(items, item => item.zoneLabel)} (${[...new Set(items.map(item => item.via))].join(' + ')})\n`;
+      txt += `        Estado      : ${c.pendingStart ? 'En espera' : c.inSafeZone ? 'En Andén (Zona Segura)' : 'En vía activa'} | Ingreso: ${datosPorVia(items, item => item.timeIn)} | Obs: ${c.notes || '—'}\n`;
+      txt += `        Zona protegida: ${datosPorVia(items, item => item.protectedWorkZone)}\n`;
       txt += `   -------------------------------------------------------------------------------------\n`;
     });
     txt += `\n`;
   }
   
   txt += `2. DETALLE DE VEHÍCULOS AUXILIARES EN MANIOBRA:\n`;
-  if (appState.vehicles.length === 0) {
+  if (vehicles.length === 0) {
     txt += `   (Sin vehículos auxiliares en vía al momento del corte)\n\n`;
   } else {
-    appState.vehicles.forEach((v, i) => {
+    vehicles.forEach(({ base: v, items }, i) => {
       txt += `   [#${i + 1}] Unidad      : ${v.vehicleType}\n`;
       txt += `        Operador    : ${(v.driver || 'Operador').padEnd(22)} | Resp. a Bordo: ${v.leader || '—'}\n`;
-      txt += `        Canal Radio : ${v.radio} | Vía: ${v.via}\n`;
-      txt += `        Tramos      : ${v.zoneLabel} | Ingreso: ${v.timeIn} | Obs: ${v.notes || '—'}\n`;
+      txt += `        Canal Radio : ${v.radio} | Vía: ${[...new Set(items.map(item => item.via))].join(' + ')}\n`;
+      txt += `        Tramos      : ${datosPorVia(items, item => item.zoneLabel)} | Ingreso: ${datosPorVia(items, item => item.timeIn)} | Obs: ${v.notes || '—'}\n`;
+      txt += `        Zona protegida: ${datosPorVia(items, item => item.protectedWorkZone)}\n`;
       txt += `   -------------------------------------------------------------------------------------\n`;
     });
     txt += `\n`;
   }
   
   txt += `3. RESUMEN DE TRABAJOS CONCLUIDOS DURANTE EL TURNO:\n`;
-  if (appState.completedJobs.length === 0) {
+  if (completed.length === 0) {
     txt += `   (Sin trabajos concluidos al corte)\n\n`;
   } else {
-    appState.completedJobs.forEach((j, i) => {
-      txt += `   [#${i + 1}] ${j.type === 'crew' ? 'Cuadrilla' : 'Vehículo'} : ${(j.responsible || j.vehicleType).padEnd(22)} | Vía: ${j.via}\n`;
-      txt += `        Horarios    : Ingreso: ${j.timeIn} ➔ Salida: ${j.timeOut}\n`;
-      txt += `        Tramos      : ${j.zoneLabel} | Empresa: ${j.company}\n`;
+    completed.forEach(({ base: j, items }, i) => {
+      txt += `   [#${i + 1}] ${j.type === 'crew' ? 'Cuadrilla' : 'Vehículo'} : ${(j.responsible || j.vehicleType).padEnd(22)} | Vía: ${[...new Set(items.map(item => item.via))].join(' + ')}\n`;
+      txt += `        Horarios    : Ingreso: ${datosPorVia(items, item => item.timeIn)} ➔ Salida: ${datosPorVia(items, item => item.timeOut)}\n`;
+      txt += `        Tramos      : ${datosPorVia(items, item => item.zoneLabel)} | Empresa: ${j.company}\n`;
+      txt += `        Zona protegida: ${datosPorVia(items, item => item.protectedWorkZone)}\n`;
       txt += `   -------------------------------------------------------------------------------------\n`;
     });
     txt += `\n`;
@@ -1166,10 +1222,12 @@ function seedDefaultShiftWorks() {
 }
 
 function loadPersistedState() {
+  let hasSavedShift = false;
   try {
     const raw = localStorage.getItem(appState.STORAGE_KEY);
     if (raw) {
       const data = JSON.parse(raw);
+      hasSavedShift = Array.isArray(data.crews) && Array.isArray(data.vehicles);
       cargarVariantesSprite(data.spriteVariants);
       if (Array.isArray(data.crews)) appState.crews = data.crews;
       if (Array.isArray(data.vehicles)) appState.vehicles = data.vehicles;
@@ -1203,7 +1261,7 @@ function loadPersistedState() {
   }
 
   // Si no hay datos en vía al inicio, sembrar los trabajos oficiales del turno para que la vía nunca quede vacía
-  if ((!appState.crews || appState.crews.length === 0) && (!appState.vehicles || appState.vehicles.length === 0)) {
+  if (!hasSavedShift && (!appState.crews || appState.crews.length === 0) && (!appState.vehicles || appState.vehicles.length === 0)) {
     seedDefaultShiftWorks();
   }
 }
@@ -1228,22 +1286,5 @@ function showToast(message, type = 'info') {
     toast.style.animation = 'toastOut 0.25s forwards';
     setTimeout(() => toast.remove(), 250);
   }, 3200);
-}
-
-// ==============================================================================
-// 21. COLAPSO Y MINIMIZACIÓN DE BITÁCORA (EXPANSIÓN DE PANTALLA)
-// ==============================================================================
-function initDockToggle() {
-  const btnToggle = document.getElementById('btn-toggle-dock');
-  const dock = document.getElementById('bottom-dock');
-  if (!btnToggle || !dock) return;
-  
-  btnToggle.addEventListener('click', () => {
-    dock.classList.toggle('dock-collapsed');
-    const isCollapsed = dock.classList.contains('dock-collapsed');
-    btnToggle.textContent = isCollapsed ? '▲ Mostrar Bitácora' : '▼ Ocultar Bitácora';
-    playSound('coin');
-    showToast(isCollapsed ? 'Plano de vía maximizado en pantalla completa.' : 'Bitácora de trabajos restaurada.', 'info');
-  });
 }
 

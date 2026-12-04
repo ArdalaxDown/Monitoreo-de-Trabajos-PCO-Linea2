@@ -1324,3 +1324,251 @@
 .spco-badge-error { background: #7f1d1d; color: #fca5a5; }
 .spco-badge-ptsa { background: #3b0764; color: #d8b4fe; }
 .spco-celda-larga { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+
+#spco-table-wrap h4 { margin: 12px 0 6px; }
+.spco-pendientes td { white-space: normal; vertical-align: top; }
+.spco-pendientes td p { margin: 4px 0 0; min-width: 175px; }
+.spco-pendientes summary { cursor: pointer; }
+.spco-pendientes form { display: grid; gap: 6px; min-width: 210px; }
+.spco-badge-conflicto { background: #78350f; color: #fcd34d; }
+
+/* Bitácora lateral */
+body #bottom-dock.work-dock-lateral {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(760px, 100vw);
+  height: auto;
+  z-index: 105;
+  border: 0;
+  border-left: 1px solid var(--border-subtle);
+  box-shadow: -10px 0 32px #0008;
+}
+#bottom-dock.work-dock-lateral[hidden] { display: none; }
+#bottom-dock.work-dock-lateral .dock-header {
+  height: auto;
+  min-height: 54px;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+}
+#bottom-dock.work-dock-lateral .dock-tabs { max-width: 100%; overflow-x: auto; }
+#bottom-dock.work-dock-lateral .dock-tab { flex: 0 0 auto; white-space: nowrap; }
+#bottom-dock.work-dock-lateral .dock-content { overflow: auto; padding: 0 12px 12px; }
+#bottom-dock.work-dock-lateral .work-table th:first-child,
+#bottom-dock.work-dock-lateral .work-table td:first-child { min-width: 126px; }
+#bottom-dock.work-dock-lateral .btn-start-work { color: #e0f2fe; border-color: #0ea5e9; }
+.work-waiting-name { color: #94a3b8; }
+.pending-activity { filter: grayscale(1); }
+.pending-activity * { animation: none !important; }
+.pending-activity :is(.crew-status-label, .veh-status-label, .work-map-label) { fill: #a8b3c2; }
+.pending-activity :is(.headlight-beam, .crew-flashlight-beam, .yard-actor-light) { display: none; }
+@media print {
+  body #bottom-dock.work-dock-lateral { display: none; }
+}
+
+/* Bitácora, fichas de trabajo y formularios de operación */
+body #bottom-dock.work-dock-lateral {
+  width: min(880px, 100vw);
+  background: #0f1927;
+}
+body #bottom-dock.work-dock-lateral .dock-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  padding: 14px 16px 11px;
+  gap: 10px;
+  background: #121e2e;
+}
+.work-dock-heading { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.work-dock-heading h2 { font-size: clamp(18px, 2vw, 23px); letter-spacing: -.025em; }
+#bottom-dock.work-dock-lateral .dock-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #283b52;
+  border-radius: 9px;
+  background: #0a121e;
+}
+#bottom-dock.work-dock-lateral .dock-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #adbdd0;
+  font: 650 12px / 1.1 var(--font-sans);
+  text-transform: none;
+  letter-spacing: 0;
+}
+#bottom-dock.work-dock-lateral .dock-tab.active {
+  background: #1a354a;
+  border-color: #315a73;
+  color: #e1f6ff;
+}
+#bottom-dock.work-dock-lateral .dock-tab:hover { color: #fff; }
+#bottom-dock.work-dock-lateral .dock-counter-badge { min-width: 17px; text-align: center; }
+#bottom-dock.work-dock-lateral .dock-search-box {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  background: #0c1522;
+  border-radius: 8px;
+}
+#bottom-dock.work-dock-lateral .dock-search-box input { width: 100%; font-size: 12px; }
+#bottom-dock.work-dock-lateral .dock-content { padding: 0 14px 14px; }
+#bottom-dock.work-dock-lateral .work-table { min-width: 740px; }
+#bottom-dock.work-dock-lateral .work-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 12px;
+  background: #101b2a;
+  border-bottom: 1px solid #37516b;
+}
+#bottom-dock.work-dock-lateral .work-table td { padding-block: 10px; line-height: 1.35; }
+#bottom-dock.work-dock-lateral .work-table tr:nth-child(even) td { background: #121f30; }
+#bottom-dock.work-dock-lateral .work-table tr:hover td { background: #192c40; }
+#bottom-dock.work-dock-lateral .btn-table-action {
+  min-height: 29px;
+  margin: 2px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  line-height: 1.12;
+}
+#bottom-dock.work-dock-lateral .btn-start-work {
+  background: #b8ebff;
+  color: #092236;
+  border-color: #78cbe9;
+  font-weight: 750;
+}
+#bottom-dock.work-dock-lateral .btn-start-work:hover { background: #dcf5ff; }
+:is(.vp-page, .ptsa-body) .modal-overlay:not(.active) { visibility: hidden; }
+:is(.vp-page, .ptsa-body) .modal-window { border-color: #32465d; border-radius: 14px; }
+.modal-header { background: #121e2e; }
+.modal-header h3 { font-size: 16px; text-transform: none; letter-spacing: -.01em; }
+.modal-footer { background: #101a28; flex-wrap: wrap; }
+.modal-close-btn { border-color: #2b3e55; border-radius: 8px; }
+:is(.spco-input, #token-quickcard input, #token-quickcard select) {
+  background: #0a1422;
+  border-color: #344b63;
+  border-radius: 8px;
+}
+.spco-alert, .spco-help { line-height: 1.45; }
+.spco-help { font-size: 12px; }
+.spco-actions { flex-wrap: wrap; }
+.spco-table th { background: #17263a; color: #d2eaf9; }
+.spco-table td { padding-block: 9px; }
+.spco-pendientes details > summary { color: #a7e5ff; }
+#token-quickcard { border-radius: 12px; }
+@media (max-width: 520px) {
+  body #bottom-dock.work-dock-lateral .dock-header { padding: 10px; }
+  #bottom-dock.work-dock-lateral .dock-tab { font-size: 10px; gap: 3px; }
+  #bottom-dock.work-dock-lateral .dock-content { padding-inline: 8px; }
+  .modal-header, .modal-body, .modal-footer { padding-inline: 12px; }
+  .modal-window .modal-body { max-height: 67dvh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.modal-overlay, .modal-window, .btn-table-action) { transition: none; }
+}
+
+#bottom-dock.work-dock-lateral .work-table :is(th, td) { font-family: var(--font-sans); }
+#bottom-dock.work-dock-lateral .work-table :is(th, td):first-child { min-width: 165px; }
+#bottom-dock.work-dock-lateral .work-table :is(th, td):nth-child(3) { min-width: 122px; overflow-wrap: anywhere; }
+#bottom-dock.work-dock-lateral .work-table :is(th, td):nth-child(4) { min-width: 84px; }
+#bottom-dock.work-dock-lateral .work-table td:nth-child(5) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+#modal-group-scope button[hidden] { display: none; }
+
+#multicrew-popover:not([hidden]) {
+  position: fixed;
+  z-index: 160;
+  display: flex;
+  flex-direction: column;
+  width: min(340px, calc(100vw - 20px));
+  max-height: min(342px, calc(100dvh - 20px));
+  background: #111d2c;
+  border: 1px solid #38556f;
+  border-radius: 12px;
+  box-shadow: 0 12px 30px #030712aa;
+}
+#multicrew-popover > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid #293d55;
+}
+#popover-title { font-size: 14px; }
+#multicrew-popover #popover-close { min-height: 30px; padding: 2px 9px; font-size: 17px; }
+#popover-body { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.popover-crew-item + .popover-crew-item { border-top: 1px solid #27394e; }
+.popover-crew-item summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 3px 7px;
+  align-items: center;
+  padding: 8px 10px;
+  cursor: pointer;
+  list-style: none;
+}
+.popover-crew-item summary::after {
+  content: '›';
+  grid-column: 3;
+  grid-row: 1;
+  color: #b8cde0;
+}
+.popover-crew-item[open] summary::after { transform: rotate(90deg); }
+.popover-crew-item summary::-webkit-details-marker { display: none; }
+.popover-crew-item summary:hover, .popover-crew-item[open] { background: #192a3d; }
+.popover-crew-item summary strong { font-size: 12px; overflow-wrap: anywhere; }
+.popover-crew-item summary span { color: #a9dcff; font-size: 11px; }
+.popover-crew-item summary [data-estado="espera"] { color: #bdc8d7; }
+.popover-crew-item summary [data-estado="seguro"] { color: #65e1cc; }
+.popover-crew-item summary small { grid-column: 1 / -1; color: #adbed2; overflow-wrap: anywhere; }
+.popover-crew-actions { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 10px 8px; }
+.popover-crew-actions .btn-table-action { min-height: 28px; padding: 3px 6px; }
+@media print {
+  #multicrew-popover:not([hidden]) { display: none; }
+}
+
+#token-quickcard .quickcard-actions button[hidden] { display: none; }
+.yard-token-stopped .veh-visual * { animation: none !important; }
+.yard-token-stopped :is(.yard-actor-light, .headlight-beam) { display: none; }
+.yard-token-stopped :is(.yard-token-name, .veh-status-label) { fill: #facc85; }
+
+.spco-pendientes-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 12px 0 6px;
+}
+#spco-table-wrap .spco-pendientes-heading h4 { margin: 0; }
+
+#bottom-dock.work-dock-lateral .dock-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.work-dock-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: stretch;
+}
+#dock-type-filter {
+  max-width: 100%;
+  padding: 0 7px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: #0c1522;
+  color: var(--text-secondary);
+  font: 12px var(--font-sans);
+  color-scheme: dark;
+}
+#bottom-dock .work-dock-empty { padding: 18px; color: var(--text-muted); text-align: left; }
