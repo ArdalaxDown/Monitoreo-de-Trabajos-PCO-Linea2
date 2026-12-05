@@ -403,6 +403,10 @@ function spcoConstruirFilas(parsed, seleccion = new Map()) {
   return { filas };
 }
 
+function spcoNombreResponsable(valor) {
+  return normalizarIdentidadVisual(valor).replace(/[\s/]+$/, '');
+}
+
 function spcoMarcarConflictos(filas, patio) {
   const candidatas = filas.filter(f => f.estado !== 'error');
   const proyecciones = candidatas.flatMap(f => f.vias.map(via => ({
@@ -415,11 +419,22 @@ function spcoMarcarConflictos(filas, patio) {
     if (fila.inSafeZone) continue;
     const otras = proyecciones.filter(item => item.fila !== fila && item.fila.mapa === fila.mapa);
     const activos = fila.mapa === 'VP' ? appState : patio;
-    const ocupacion = {
-      crews: [...(activos.crews || []), ...otras.filter(item => item.fila.tipo === 'pie')],
-      vehicles: [...(activos.vehicles || []), ...otras.filter(item => item.fila.tipo === 'vehiculo')]
-    };
     const tipo = fila.tipo === 'pie' ? 'crew' : 'vehicle';
+    const responsable = spcoNombreResponsable(fila.responsable);
+
+    // Las fichas coordinadas pueden quedar juntas en espera. El inicio
+    // vuelve a validar contra los trabajos que ya ocupan el tramo.
+    const debeValidarse = (item, otroTipo) => {
+      if (!responsable || tipo === otroTipo) return true;
+      const nombre = item.fila?.responsable ?? (otroTipo === 'vehicle' ? item.driver : item.responsible);
+      return !(item.fila || item.pendingStart) || spcoNombreResponsable(nombre) !== responsable;
+    };
+    const ocupacion = {
+      crews: [...(activos.crews || []), ...otras.filter(item => item.fila.tipo === 'pie')]
+        .filter(item => debeValidarse(item, 'crew')),
+      vehicles: [...(activos.vehicles || []), ...otras.filter(item => item.fila.tipo === 'vehiculo')]
+        .filter(item => debeValidarse(item, 'vehicle'))
+    };
     const motivos = [];
     for (const via of fila.vias) {
       if (fila.mapa === 'VP') {
