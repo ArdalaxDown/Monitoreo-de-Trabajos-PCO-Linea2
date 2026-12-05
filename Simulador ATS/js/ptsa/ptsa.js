@@ -1454,11 +1454,16 @@ function loadPersistedStatePTSA() {
       if (Array.isArray(data.vehicles)) ptsaState.vehicles = data.vehicles;
       if (Array.isArray(data.completedJobs)) ptsaState.completedJobs = data.completedJobs;
       if (data.catenary) ptsaState.catenary = restoreCatenaryPTSA(data.catenary);
-      for (const item of [...ptsaState.crews, ...ptsaState.vehicles]) {
+      const trabajos = [...ptsaState.crews, ...ptsaState.vehicles];
+      const tienePosicion = item => Number.isFinite(item.x) && Number.isFinite(item.y);
+      const ocupadas = trabajos.filter(item => item.via === 'manual' && tienePosicion(item));
+      for (const item of trabajos) {
         const zone = PTSA_WORK_ZONES.find(zone => zone.id === item.via);
         if (!zone) continue;
-        const point = Number.isFinite(item.x) && Number.isFinite(item.y) ? item : undefined;
+        const nuevoManual = zone.id === 'manual' && !tienePosicion(item);
+        const point = tienePosicion(item) ? item : nuevoManual ? elegirPosicionManualPTSA(zone, ocupadas) : undefined;
         Object.assign(item, positionInZonePTSA(zone, point));
+        if (nuevoManual) ocupadas.push(item);
       }
     }
   } catch (e) {

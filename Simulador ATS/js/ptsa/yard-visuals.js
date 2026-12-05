@@ -47,6 +47,24 @@ function buildManualPatrolPTSA() {
   return tour;
 }
 
+function elegirPosicionManualPTSA(zone, ocupadas) {
+  if (!ocupadas.length) return undefined;
+  const tour = manualPatrolPointsPTSA ||= buildManualPatrolPTSA();
+  let resultado;
+  let mejor = -1;
+  for (const punto of tour) {
+    if (!zone.path.isPointInFill(punto)) continue;
+    const x = punto.x * PTSA_DRAW_SCALE;
+    const y = punto.y * PTSA_DRAW_SCALE;
+    const distancia = Math.min(...ocupadas.map(item => (item.x - x) ** 2 + (item.y - y) ** 2));
+    if (distancia > mejor) {
+      mejor = distancia;
+      resultado = { x, y };
+    }
+  }
+  return resultado;
+}
+
 function advanceManualPatrolPTSA(item, distance) {
   const tour = manualPatrolPointsPTSA ||= buildManualPatrolPTSA();
   let cursor = manualPatrolCursorsPTSA.get(item);

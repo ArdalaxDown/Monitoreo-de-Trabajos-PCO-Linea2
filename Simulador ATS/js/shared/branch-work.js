@@ -132,14 +132,14 @@ const BranchWork = (() => {
   }
 
   function yardConflict(trackId, type, occupancy) {
+    if (trackId === 'manual') return { conflict: false, reason: '' };
     const sameTrack = item => item.via === trackId || item.zones?.includes(trackId);
-    const label = trackId === 'manual' ? 'Zona Manual' : trackId;
     const vehicle = occupancy.vehicles.find(item => sameTrack(item) && vehicleBlocks(item, type));
     if (vehicle) {
-      return { conflict: true, reason: `${label} · ${vehicle.vehicleType || 'VAF'} ${vehicle.vehicleStopped ? 'detenida' : 'en maniobra'}. ${type === 'vehicle' ? 'El sector ya tiene un vehículo auxiliar.' : 'El personal a pie solo puede ingresar cuando la VAF esté detenida.'}` };
+      return { conflict: true, reason: `${trackId} · ${vehicle.vehicleType || 'VAF'} ${vehicle.vehicleStopped ? 'detenida' : 'en maniobra'}. ${type === 'vehicle' ? 'El sector ya tiene un vehículo auxiliar.' : 'El personal a pie solo puede ingresar cuando la VAF esté detenida.'}` };
     }
     const crew = type === 'vehicle' && occupancy.crews.find(item => sameTrack(item) && !item.inSafeZone);
-    if (crew) return { conflict: true, reason: `${label} · ${crew.responsible} está en vía. Repliega la cuadrilla a zona segura antes de iniciar la maniobra.` };
+    if (crew) return { conflict: true, reason: `${trackId} · ${crew.responsible} está en vía. Repliega la cuadrilla a zona segura antes de iniciar la maniobra.` };
     return { conflict: false, reason: '' };
   }
 

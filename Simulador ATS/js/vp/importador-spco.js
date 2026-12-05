@@ -265,7 +265,7 @@ function spcoNombreVehiculo(comentario, uso) {
 }
 
 function spcoBloqueComentario(comentario) {
-  const etiquetas = /(?:^|[\n\r|;])\s*(UBICACI[OÓ]N|N\s*PERSONAS|VAF\s*N[UÚ]MERO|OBS)\s*:/gi;
+  const etiquetas = /(?:^|[\n\r|;])\s*(UBICACI[OÓ]N|N\s*PERSONAS|VAF(?:\s+N[UÚ]MERO)?|OBS)\s*:/gi;
   const coincidencias = [...comentario.matchAll(etiquetas)];
   if (!coincidencias.some(m => spcoNorm(m[1]) === 'UBICACION')) return null;
   const campos = {};
@@ -313,11 +313,14 @@ function spcoConstruirFilas(parsed, seleccion = new Map()) {
     const row = parsed[i];
     const comentario = celda(row, 'comentario');
     const bloque = spcoBloqueComentario(comentario);
-    const vaf = bloque ? (bloque['VAF NUMERO'] || '').trim() : '';
-    const vafNumerica = /^(?:VAF\s*)?\d+$/i.test(vaf)
-      ? identificarVaf('VAF ' + vaf.replace(/^VAF\s*/i, '')) : '';
-    const auxiliar = bloque && vaf && spcoNorm(vaf) !== 'NO' && !/^VAF$/i.test(vaf)
-      ? spcoNombreVehiculo(vaf, '') : '';
+    const campoVafLibre = bloque ? null : comentario.match(/(?:^|[\n\r|;])\s*VAF(?:\s+N[UÚ]MERO)?\s*:[ \t]*([^\r\n|;]*)/i);
+    const vaf = bloque ? (bloque['VAF NUMERO'] ?? bloque.VAF ?? '') : campoVafLibre?.[1];
+    const sinVehiculo = vaf !== undefined && /^(?:NO|NINGUNA)?[.]*$/.test(spcoNorm(vaf));
+    const valorVaf = (vaf || '').trim();
+    const vafNumerica = /^(?:VAF\s*)?\d+$/i.test(valorVaf)
+      ? identificarVaf('VAF ' + valorVaf.replace(/^VAF\s*/i, '')) : '';
+    const auxiliar = bloque && !sinVehiculo && !/^VAF$/i.test(valorVaf)
+      ? spcoNombreVehiculo(valorVaf, '') : '';
     const observacion = bloque ? (bloque.OBS || '').trim() : '';
     const f = {
       n: filas.length + 1,
@@ -326,7 +329,7 @@ function spcoConstruirFilas(parsed, seleccion = new Map()) {
       ot: celda(row, 'ot'),
       responsable: celda(row, 'responsable'),
       cuadrilla: celda(row, 'cuadrilla'),
-      unidadVaf: bloque ? (vafNumerica || identificarVaf(vaf)) : identificarVaf(comentario),
+      unidadVaf: sinVehiculo ? '' : bloque ? (vafNumerica || identificarVaf(valorVaf)) : identificarVaf(comentario),
       zonaTexto: comentario,
       personas: bloque ? (/^\d+$/.test(bloque['N PERSONAS'] || '') ? Number(bloque['N PERSONAS']) : null) : spcoPersonas(comentario),
       observacion: bloque ? (/^NO$/i.test(observacion) ? '' : observacion) : null,
@@ -340,15 +343,15 @@ function spcoConstruirFilas(parsed, seleccion = new Map()) {
 
     // Vehículo: revisar el comentario completo y la columna de uso indicada por SPCO.
     const textoUso = spcoNorm(celda(row, 'uso'));
-    f.vehiculoLabel = bloque ? (auxiliar && auxiliar !== 'VAF' ? vaf : f.unidadVaf) : spcoNombreVehiculo(comentario, textoUso);
-    f.tipo = bloque ? (f.vehiculoLabel ? 'vehiculo' : 'pie')
+    f.vehiculoLabel = sinVehiculo ? '' : bloque ? (auxiliar && auxiliar !== 'VAF' ? valorVaf : f.unidadVaf) : spcoNombreVehiculo(comentario, textoUso);
+    f.tipo = sinVehiculo ? 'pie' : bloque ? (f.vehiculoLabel ? 'vehiculo' : 'pie')
       : (SPCO_REGEX_VEHICULO.test(spcoNorm(comentario)) || SPCO_REGEX_VEHICULO_USO.test(textoUso) ? 'vehiculo' : 'pie');
 
     // Permiso de trabajo: código SPV-... (de la columna ORDEN DE TRABAJO o de cualquier celda)
     const buscaPermiso = s => (String(s || '').toUpperCase().match(/SPV[-A-Z0-9]+/) || [])[0] || '';
     f.permiso = buscaPermiso(f.ot) || buscaPermiso(row.join(' '));
 
-    const tCom = spcoNorm(bloque ? bloque.UBICACION : comentario);
+    const tCom = spcoNorm(bloque ? bloque.UBICACION : campoVafLibre ? comentario.replace(campoVafLibre[0], '') : comentario);
     const tZona = spcoNorm(celda(row, 'zona'));
     let interp = spcoInterpretarDestino(tCom);
     if (interp.error && !bloque && tZona) {
@@ -361,9 +364,9 @@ function spcoConstruirFilas(parsed, seleccion = new Map()) {
 
     const avisos = [];
 
-    if (bloque && vaf && spcoNorm(vaf) !== 'NO' && !f.vehiculoLabel) {
+    if (bloque && !sinVehiculo && !f.vehiculoLabel) {
       f.estado = 'error';
-      f.mensaje = 'Indica el número de VAF, el nombre del vehículo auxiliar o escribe NO';
+      f.mensaje = 'Indica el número de VAF, el nombre del vehículo auxiliar, NO o NINGUNA';
     } else if (bloque && f.personas === null) {
       f.estado = 'error';
       f.mensaje = 'Indica la cantidad en N PERSONAS';
