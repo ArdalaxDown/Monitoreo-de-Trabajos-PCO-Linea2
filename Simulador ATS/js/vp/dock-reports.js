@@ -135,12 +135,12 @@ function renderTable() {
       const rad = (item.radio || '').toLowerCase();
       const via = (item.via || '').toLowerCase();
       const zone = (item.zoneLabel || '').toLowerCase();
-      return resp.includes(q) || comp.includes(q) || rad.includes(q) || via.includes(q) || zone.includes(q);
+      return resp.includes(q) || comp.includes(q) || rad.includes(q) || via.includes(q) || zone.includes(q) || [item.ot, item.notes, item.driver].some(v => (v || '').toLowerCase().includes(q));
     });
   }
   
   if (rows.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="12" class="work-dock-empty">${mensajeBitacoraVacia(appState)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="13" class="work-dock-empty">${mensajeBitacoraVacia(appState)}</td></tr>`;
     return;
   }
   
@@ -157,16 +157,20 @@ function renderTable() {
       ? items.map(i => `<strong>${i.via}:</strong> ${i.zoneLabel}`).join('<br>')
       : `<strong>${item.zoneLabel || 'Tramo asignado'}</strong>`;
     const espera = items.find(trabajo => trabajo.pendingStart);
+    const todasEnZonaSegura = items.every(trabajo => trabajo.inSafeZone);
     const punto = isCrew && colorGrupoPermiso(item) ? ` <span style="color:${colorGrupoPermiso(item)}">●</span>` : '';
     
     tr.innerHTML = `
+      <td class="dock-permit"><strong>${spcoEsc(item.ot || '—')}</strong></td>
+      <td class="dock-responsible"><strong class="${espera ? 'work-waiting-name' : ''}">${spcoEsc((isCrew ? item.responsible : item.driver || item.responsible) || item.vehicleType || '—')}</strong>${punto}
+        ${!isCrew && (item.driver || item.responsible) ? `<small>${spcoEsc(item.vehicleType || '')}</small>` : ''}
+      </td>
+      <td class="dock-observation">${spcoEsc(datosPorVia(items, m => m.notes))}</td>
       <td>
         <span class="tag-badge ${isCompleted ? 'tag-completed' : (isCrew ? (item.inSafeZone ? 'tag-safezone' : 'tag-crew') : 'tag-vehicle')}">
           ${isCompleted ? '✔ Concluido' : (isCrew ? (item.inSafeZone ? '🛡️ En Andén' : '👷 Cuadrilla') : '🚜 Vehículo')}
         </span>
       </td>
-      <td><strong class="${espera ? 'work-waiting-name' : ''}">${isCrew ? item.responsible : item.vehicleType}</strong>${punto}</td>
-      <td><strong style="color:#fde68a;">${item.ot || '—'}</strong></td>
       <td>${spcoEsc(item.company || (isCrew ? 'Mantenimiento Vía' : 'Vía y Catenaria'))}</td>
       <td>${viaHtml}</td>
       <td>${tramosHtml}</td>
@@ -187,7 +191,7 @@ function renderTable() {
           <button class="btn-table-action" onclick="filaVer('${item.id}')" title="Centrar en el mapa">Ver</button>
           <button class="btn-table-action" onclick="filaEditar('${item.id}', event)" title="Editar datos completos">Editar</button>
           <button class="btn-table-action btn-move-action" onclick="filaMover('${item.id}', event)" title="Reubicar o ampliar cantones en el plano">📍 Mover</button>
-          ${isCrew ? `<button class="btn-table-action btn-safe-zone ${item.inSafeZone ? 'active-safe' : ''}" onclick="filaAndén('${item.id}', event)" title="Mover a Andén / Zona Segura">${item.inSafeZone ? '🚶 A Vía' : '🛡️ Andén'}</button>` : ''}
+          ${isCrew ? `<button class="btn-table-action btn-safe-zone ${todasEnZonaSegura ? 'active-safe' : ''}" onclick="filaAndén('${item.id}', event)" title="Mover a Andén / Zona Segura">${todasEnZonaSegura ? '🚶 Volver a vía' : '🛡️ Zona segura'}</button>` : ''}
           ${!isCrew && !item.pendingStart ? `<button class="btn-table-action" onclick="cambiarEstadoVehiculoVP('${item.id}')">${item.vehicleStopped ? 'Reanudar VAF' : 'Detener VAF'}</button>` : ''}
           <button class="btn-table-action btn-finish-action" onclick="filaConcluir('${item.id}')" title="Concluir trabajo">✔ Concluir</button>
           <button class="btn-table-action danger" onclick="filaDespejar('${item.id}')" title="Despejar">Despejar</button>
@@ -205,11 +209,12 @@ function renderTable() {
       });
     }
     
-    tr.prepend(tr.lastElementChild);
-    // Acerca estado y hora de inicio al responsable en el panel lateral.
+    const acciones = tr.lastElementChild;
+    acciones.classList.add('dock-row-actions');
+    tr.cells[2].after(acciones);
     const inicio = tr.cells[tr.cells.length - 2];
     const estado = inicio.previousElementSibling;
-    tr.cells[2].after(estado, inicio);
+    tr.cells[4].after(estado, inicio);
     tbody.appendChild(tr);
   });
 }
@@ -295,18 +300,17 @@ window.filaMover = function(id, event) {
 
 window.filaAndén = function(id, event) {
   if (event) event.stopPropagation();
-  const grupo = miembrosGrupoTrabajo(id);
-  const quiero = !(grupo.find(m => m.id === id) || grupo[0]).inSafeZone;
-  pedirAlcanceVias('Zona segura', 'Elige la vía a replegar a andén o a retomar en vía.', grupo, sel => {
-    sel.forEach(m => { if (!!m.inSafeZone !== quiero) toggleSafeZone(m.id); });
-  });
+  const grupo = miembrosGrupoTrabajo(id).filter(item => item.type === 'crew');
+  pedirAlcanceVias('Zona segura', 'Elige Vía 1, Vía 2, ambas vías o un ramal asignado. Si toda la selección está en zona segura, la acción es volver a vía.', grupo, seleccion => {
+    aplicarZonaSeguraVP(seleccion, !seleccion.every(item => item.inSafeZone));
+  }, 'segura');
 };
 
 window.filaConcluir = function(id, hora, notas) {
   const grupo = miembrosGrupoTrabajo(id);
   pedirAlcanceVias('Concluir trabajo', 'Elige qué vías o ramales del trabajo vas a concluir.', grupo, seleccion => {
     concluirTrabajosVP(seleccion.map(item => item.id), hora, notas);
-  }, true);
+  }, 'cierre');
 };
 
 window.filaDespejar = function(id) {

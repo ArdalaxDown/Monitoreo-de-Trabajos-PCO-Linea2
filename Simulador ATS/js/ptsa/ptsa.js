@@ -1072,12 +1072,12 @@ function renderTablePTSA() {
       const resp = (r.responsible || r.vehicleType || '').toLowerCase();
       const comp = (r.company || '').toLowerCase();
       const via = (r.via || '').toLowerCase();
-      return resp.includes(q) || comp.includes(q) || via.includes(q);
+      return resp.includes(q) || comp.includes(q) || via.includes(q) || [r.ot, r.notes, r.driver].some(v => (v || '').toLowerCase().includes(q));
     });
   }
   
   if (rows.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="11" class="work-dock-empty">${mensajeBitacoraVacia(ptsaState)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="13" class="work-dock-empty">${mensajeBitacoraVacia(ptsaState)}</td></tr>`;
     return;
   }
   
@@ -1086,8 +1086,12 @@ function renderTablePTSA() {
     const zone = PTSA_WORK_ZONES.find(zone => zone.id === item.via);
     const tr = document.createElement('tr');
     tr.innerHTML = `
+      <td class="dock-permit"><strong>${escapeYardText(item.ot || '—')}</strong></td>
+      <td class="dock-responsible"><strong class="${item.pendingStart ? 'work-waiting-name' : ''}">${escapeYardText((isCrew ? item.responsible : item.driver || item.responsible) || item.vehicleType || '—')}</strong>
+        ${!isCrew && (item.driver || item.responsible) ? `<small>${escapeYardText(item.vehicleType || '')}</small>` : ''}
+      </td>
+      <td class="dock-observation">${escapeYardText(item.notes || '—')}</td>
       <td><span class="tag-badge ${item.isCompleted ? 'tag-completed' : (isCrew ? 'tag-crew' : 'tag-vehicle')}">${item.isCompleted ? '✔ Concluido' : (isCrew ? '👷 Cuadrilla' : '🚜 Vehículo')}</span></td>
-      <td><strong class="${item.pendingStart ? 'work-waiting-name' : ''}">${escapeYardText(isCrew ? item.responsible : item.vehicleType)}</strong></td>
       <td>${escapeYardText(item.company)}</td>
       <td><span class="tag-badge tag-via-1" style="background:#0284c7; color:#fff;">${zone?.label || item.via}</span></td>
       <td><strong>${escapeYardText(item.zoneLabel)}</strong></td>
@@ -1107,11 +1111,12 @@ function renderTablePTSA() {
         ` : `<span style="color:#64748b;">Archivado</span>`}
       </td>
     `;
-    tr.prepend(tr.lastElementChild);
-    // Acerca estado y hora de inicio al responsable en el panel lateral.
+    const acciones = tr.lastElementChild;
+    acciones.classList.add('dock-row-actions');
+    tr.cells[2].after(acciones);
     const inicio = tr.cells[tr.cells.length - 2];
     const estado = inicio.previousElementSibling;
-    tr.cells[2].after(estado, inicio);
+    tr.cells[4].after(estado, inicio);
     tbody.appendChild(tr);
   });
 }

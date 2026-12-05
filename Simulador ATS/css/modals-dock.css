@@ -1572,3 +1572,11 @@ body #bottom-dock.work-dock-lateral .dock-header {
   color-scheme: dark;
 }
 #bottom-dock .work-dock-empty { padding: 18px; color: var(--text-muted); text-align: left; }
+
+#bottom-dock.work-dock-lateral .work-table :is(th, td).dock-permit { min-width: 132px; }
+#bottom-dock.work-dock-lateral .work-table :is(th, td).dock-responsible { min-width: 138px; overflow-wrap: anywhere; }
+#bottom-dock.work-dock-lateral .work-table :is(th, td).dock-observation { min-width: 174px; }
+#bottom-dock.work-dock-lateral .work-table :is(th, td).dock-row-actions { min-width: 145px; }
+#bottom-dock.work-dock-lateral .work-table td.dock-permit { color: #fde68a; overflow-wrap: anywhere; }
+#bottom-dock.work-dock-lateral .work-table td.dock-observation { white-space: pre-line; overflow-wrap: anywhere; }
+.dock-responsible small { display: block; margin-top: 2px; color: var(--text-muted); }

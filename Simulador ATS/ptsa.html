@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="css/base.css?v=20261203_interfaz">
   <link rel="stylesheet" href="css/track-svg.css?v=20261203_rendimiento">
   <link rel="stylesheet" href="css/sprites-animations.css?v=20261203_rendimiento">
-  <link rel="stylesheet" href="css/modals-dock.css?v=20261203_bitacora_estados">
+  <link rel="stylesheet" href="css/modals-dock.css?v=20261204_bitacora_permiso">
   <link rel="stylesheet" href="css/ptsa.css?v=20261126_energia_vp">
 </head>
 <body class="ptsa-body">
@@ -465,7 +465,7 @@
       <div class="work-dock-filters">
         <div class="dock-search-box">
           <span>🔍</span>
-          <input type="text" id="dock-search-input" aria-label="Buscar en la bitácora" placeholder="Buscar por TK, responsable, disciplina...">
+          <input type="text" id="dock-search-input" aria-label="Buscar en la bitácora" placeholder="Buscar permiso, responsable u observación">
         </div>
         <select id="dock-type-filter" aria-label="Filtrar por tipo de trabajo">
           <option value="">Todos los tipos</option>
@@ -479,9 +479,11 @@
       <table class="work-table" id="work-table">
         <thead>
           <tr>
-            <th>Acciones</th>
+            <th class="dock-permit">Permiso de trabajo</th>
+            <th class="dock-responsible">Responsable / Unidad</th>
+            <th class="dock-observation">OBS</th>
+            <th class="dock-row-actions">Acciones</th>
             <th>Tipo</th>
-            <th>ID / Responsable</th>
             <th>Estado</th>
             <th>Hora Inicio</th>
             <th>Empresa / Disciplina</th>
@@ -574,6 +576,6 @@
   <script src="js/shared/crew-actions.js?v=20261203_spritecast"></script>
   <script src="js/vp/sprites-catalog.js?v=20261203_rendimiento"></script>
   <script src="js/ptsa/yard-visuals.js?v=20261204_zona_manual"></script>
-  <script src="js/ptsa/ptsa.js?v=20261204_zona_manual"></script>
+  <script src="js/ptsa/ptsa.js?v=20261204_bitacora_permiso"></script>
 </body>
 </html>

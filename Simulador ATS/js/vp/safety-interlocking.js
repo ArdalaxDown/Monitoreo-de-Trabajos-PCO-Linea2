@@ -114,40 +114,40 @@ function checkZonesConflict(zoneIds, via, entityType, ignoreEntityId = null, ocu
 // ------------------------------------------------------------------------------
 window.toggleSafeZone = function(crewId, event) {
   if (event) event.stopPropagation();
-  const crew = appState.crews.find(c => c.id === crewId);
-  if (!crew) return;
-  
-  if (crew.inSafeZone && !crew.pendingStart) {
-    const resultado = checkZonesConflict(crew.zones, crew.via, 'crew', crew.id);
-    if (resultado.conflict) {
-      showToast(resultado.reason, 'danger');
-      return;
+  const crew = appState.crews.find(item => item.id === crewId);
+  if (crew) aplicarZonaSeguraVP([crew], !crew.inSafeZone);
+};
+
+function aplicarZonaSeguraVP(cuadrillas, segura) {
+  const ids = new Set(cuadrillas.map(item => item.id));
+  const cambios = appState.crews.filter(item => ids.has(item.id) && !!item.inSafeZone !== segura);
+  if (!cambios.length) return;
+  if (!segura) {
+    for (const crew of cambios) {
+      if (crew.pendingStart) continue;
+      const resultado = checkZonesConflict(crew.zones, crew.via, 'crew', crew.id);
+      if (resultado.conflict) {
+        showToast(resultado.reason, 'danger');
+        return;
+      }
     }
   }
-  crew.inSafeZone = !crew.inSafeZone;
-  
-  if (crew.inSafeZone) {
-    crew.isWorking = false;
-    playSound('1up');
-    showToast(`🛡️ Cuadrilla ${crew.responsible} en ZONA SEGURA (Andén). Vía libre para paso de vehículos.`, 'success');
+
+  const timestamp = new Date().toISOString();
+  for (const crew of cambios) {
+    crew.inSafeZone = segura;
+    if (segura) crew.isWorking = false;
     appState.historyLog.push({
-      timestamp: new Date().toISOString(),
-      action: 'REPLIEGUE_ZONA_SEGURA',
-      detail: `Cuadrilla ${crew.responsible} se replegó a zona segura en ${crew.zoneLabel} (${crew.via}).`
-    });
-  } else {
-    playSound('jump');
-    showToast(`🚶 Cuadrilla ${crew.responsible} reanudó labores activas sobre el riel.`, 'info');
-    appState.historyLog.push({
-      timestamp: new Date().toISOString(),
-      action: 'RETORNO_A_VIA',
-      detail: `Cuadrilla ${crew.responsible} retomó labores en vía principal (${crew.via}).`
+      timestamp,
+      action: segura ? 'REPLIEGUE_ZONA_SEGURA' : 'RETORNO_A_VIA',
+      detail: `${crew.responsible} · ${segura ? 'Zona segura' : 'Retorno a vía'} · ${crew.zoneLabel} (${crew.via})`
     });
   }
-  
+  playSound(segura ? '1up' : 'jump');
   persistState();
   renderAll();
-};
+  showToast(`${segura ? 'Zona segura' : 'Retorno a vía'} · ${[...new Set(cambios.map(item => item.via))].join(' y ')}.`, 'success');
+}
 
 window.cambiarEstadoVehiculoVP = function(id) {
   const veh = appState.vehicles.find(item => item.id === id);
@@ -296,7 +296,7 @@ function crearConexionRamal(origen, ramal) {
 }
 
 // Pregunta a qué vía aplicar la acción; si el trabajo solo está en una vía, ejecuta directo
-function pedirAlcanceVias(titulo, texto, miembros, cb, permitirCierreMultiple = false) {
+function pedirAlcanceVias(titulo, texto, miembros, cb, alcance = 'individual') {
   if (miembros.length < 2) { cb(miembros); return; }
   document.getElementById('group-scope-title').textContent = titulo;
   document.getElementById('group-scope-text').textContent = texto;
@@ -311,11 +311,11 @@ function pedirAlcanceVias(titulo, texto, miembros, cb, permitirCierreMultiple = 
   const vias = new Set(miembros.map(item => item.via));
   for (const via of ['V1', 'V2', 'D1', 'D2']) {
     const coincidencias = miembros.filter(item => item.via === via);
-    configurarBoton('gs-' + via.toLowerCase(), permitirCierreMultiple ? coincidencias : coincidencias.slice(0, 1));
+    configurarBoton('gs-' + via.toLowerCase(), alcance !== 'individual' ? coincidencias : coincidencias.slice(0, 1));
   }
-  const ambas = permitirCierreMultiple && vias.has('V1') && vias.has('V2');
+  const ambas = alcance !== 'individual' && vias.has('V1') && vias.has('V2');
   configurarBoton('gs-ambas', ambas ? miembros.filter(item => item.via === 'V1' || item.via === 'V2') : []);
-  configurarBoton('gs-todas', permitirCierreMultiple && vias.size > (ambas ? 2 : 1) ? miembros : []);
+  configurarBoton('gs-todas', alcance === 'cierre' && vias.size > (ambas ? 2 : 1) ? miembros : []);
   openModal('modal-group-scope');
 }
 window.reopenCompletedJob = function(jobId) {

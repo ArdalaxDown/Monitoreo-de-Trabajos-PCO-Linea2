@@ -756,7 +756,7 @@ function initQuickEditCard() {
   if (btnSafeZone) {
     btnSafeZone.addEventListener('click', () => {
       if (!appState.selectedTokenForQuickEdit) return;
-      toggleSafeZone(appState.selectedTokenForQuickEdit.id);
+      filaAndén(appState.selectedTokenForQuickEdit.id);
       card.style.display = 'none';
     });
   }
@@ -1051,7 +1051,7 @@ function showMultiCrewPopover(crews, trigger) {
     const opciones = [
       ['Centrar', () => focusEntityOnMap(crew.id)],
       ['Mover', () => moveEntityFromTable(crew.id, null)],
-      [crew.inSafeZone ? 'A vía' : 'Andén', () => toggleSafeZone(crew.id)],
+      [crew.inSafeZone ? 'A vía' : 'Andén', () => filaAndén(crew.id)],
       ['Concluir', () => filaConcluir(crew.id)],
       ['Despejar', () => removeCrew(crew.id), 'danger']
     ];
