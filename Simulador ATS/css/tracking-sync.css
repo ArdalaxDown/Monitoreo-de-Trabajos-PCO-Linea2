@@ -37,3 +37,29 @@
 .ats-sync-user { justify-content: space-between; border-bottom: 1px solid #30475b; padding-bottom: .55rem; }
 .ats-sync-panel ol { padding-left: 1.4rem; }
 .ats-sync-panel li { margin-bottom: .45rem; }
+
+.ats-access-panel {
+  width: min(27rem, calc(100vw - 2rem));
+  padding: clamp(1rem, 4vw, 2rem);
+}
+
+.ats-access-panel::backdrop { background: #0b1421; }
+
+.ats-access-panel form {
+  display: grid;
+  gap: .85rem;
+  margin-top: 1.25rem;
+}
+
+.ats-access-panel button[type="submit"] {
+  background: #aee9fa;
+  border-color: #aee9fa;
+  color: #0b2638;
+  font-weight: 700;
+}
+
+.ats-access-panel input {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 1rem;
+}

@@ -5,6 +5,7 @@ const ATSHubSession = (() => {
   const returnUrl = 'https://ardalaxdown.github.io/Monitoreo-de-Trabajos-PCO-Linea2/Simulador%20ATS/';
   const sessionKey = 'ATS_HUB_SESSION_V1';
   const hash = new URLSearchParams(window.location.hash.slice(1));
+  const expiredLink = hash.get('error_code') === 'otp_expired';
   const invitationToken = hash.get('ats_invite');
   const invitationType = hash.get('ats_type');
   const pendingInvitation = /^[A-Za-z0-9_-]{30,200}$/.test(invitationToken || '')
@@ -22,6 +23,7 @@ const ATSHubSession = (() => {
       sessionStorage.removeItem('ATS_HUB_VISIT_V1');
     } else {
       session = JSON.parse(sessionStorage.getItem(sessionKey) || 'null');
+      if (expiredLink) history.replaceState(null, '', location.pathname + location.search);
     }
   } catch { session = null; }
 
@@ -74,7 +76,7 @@ const ATSHubSession = (() => {
   }
 
   return {
-    connected, storageKeys, draftKey, rpc, pendingInvitation,
+    connected, storageKeys, draftKey, rpc, pendingInvitation, expiredLink,
     acceptInvitation() {
       if (!pendingInvitation) return;
       const verify = new URL(endpoint + '/auth/v1/verify');
@@ -83,7 +85,7 @@ const ATSHubSession = (() => {
       }).toString();
       window.location.replace(verify.href);
     },
-    signIn: email => post(`/auth/v1/otp?redirect_to=${encodeURIComponent(returnUrl)}`, { email, create_user: true }),
+    signIn: email => post(`/auth/v1/otp?redirect_to=${encodeURIComponent(returnUrl)}`, { email, create_user: false }),
     async signOut() {
       try {
         if (connected) await post('/auth/v1/logout?scope=local', {}, await accessToken());

@@ -15,15 +15,17 @@
   const indicator = document.createElement('button');
   indicator.type = 'button';
   indicator.className = 'action-btn';
-  indicator.textContent = hub.connected ? 'Conectando ATS…' : 'Seguimiento compartido';
+  indicator.textContent = hub.connected ? 'Conectando ATS…' : 'Ingresar al ATS';
   controls.insertBefore(indicator, document.getElementById('btn-open-spco-import'));
 
   const panel = document.createElement('dialog');
   panel.className = 'ats-sync-panel';
+  panel.classList.toggle('ats-access-panel', !hub.connected || hub.pendingInvitation);
+  panel.setAttribute('aria-labelledby', 'ats-sync-title');
   panel.innerHTML = `
-    <header><h2>Seguimiento compartido</h2><button type="button" data-close-sync>Cerrar</button></header>
+    <header><h2 id="ats-sync-title">${hub.connected && !hub.pendingInvitation ? 'Seguimiento compartido' : 'Ingresar al ATS'}</h2><button type="button" data-close-sync>Cerrar</button></header>
     <form data-signin>
-      <label>Correo de acceso <input type="email" name="email" autocomplete="email" required></label>
+      <label>Correo registrado <input type="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" required></label>
       <button type="submit">Enviar enlace de acceso</button>
     </form>
     <p role="status" data-sync-status></p>
@@ -199,13 +201,20 @@
     const form = event.currentTarget;
     const button = form.querySelector('button');
     button.disabled = true;
+    notify('Solicitando el enlace de acceso…', true);
     try {
-      await hub.signIn(form.elements.email.value.trim());
+      await hub.signIn(form.elements.email.value.trim().toLowerCase());
       notify('Revisa tu correo y abre el enlace para iniciar sesión.', true);
     } catch (error) {
-      notify(error.code === 'email_address_not_authorized'
-        ? 'El correo de prueba de Supabase solo envía enlaces al equipo del proyecto.'
-        : 'No se pudo enviar el enlace. Revisa el correo o inténtalo de nuevo en unos minutos.', true);
+      if (error.status === 429) {
+        notify('El servicio de correo alcanzó su límite de envíos. Espera unos minutos antes de volver a intentarlo.', true);
+      } else if (error.code === 'email_address_not_authorized' || (error.status === 500 && error.code === 'unexpected_failure')) {
+        notify('El envío automático a este buzón no está disponible. Solicita un enlace personal al administrador del ATS.', true);
+      } else if (error.code === 'signup_disabled' || error.code === 'user_not_found' || error.code === 'otp_disabled') {
+        notify('Usa el correo registrado para el piloto. Si necesitas acceso, comunícate con el administrador del ATS.', true);
+      } else {
+        notify('No se pudo enviar el enlace. Verifica tu correo e inténtalo de nuevo.', true);
+      }
     } finally {
       button.disabled = false;
     }
@@ -276,6 +285,8 @@
       if (!document.hidden) void orderedTick();
     });
   } else {
-    notify('Inicia sesión para abrir el seguimiento compartido de VP y PTSA.', true);
+    notify(hub.expiredLink
+      ? 'El enlace venció o ya se utilizó. Solicita uno nuevo con tu correo registrado.'
+      : 'Usa tu correo registrado para ingresar a Vía Principal y Patio Taller.', true);
   }
 })();
