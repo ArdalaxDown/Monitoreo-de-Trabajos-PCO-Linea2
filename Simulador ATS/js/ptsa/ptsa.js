@@ -1302,10 +1302,10 @@ function renderTablePTSA() {
       <td><span class="tag-badge tag-via-1" style="background:#0284c7; color:#fff;">${escapeYardText(zone?.label || item.via)}</span>${item.fromVP ? ' <small>VP</small>' : ''}</td>
       <td><strong>${escapeYardText(item.zoneLabel)}</strong></td>
       <td><strong style="color:#38bdf8;">${escapeYardText(item.radio)}</strong></td>
-      <td>${isCrew ? `${item.count} pers.` : (item.leader || '—')}</td>
+      <td>${isCrew ? `${escapeYardText(item.count)} pers.` : escapeYardText(item.leader || '—')}</td>
       <td><span style="color:${item.pendingStart && !item.isCompleted ? '#94a3b8' : '#10b981'}; font-weight:bold;">${item.isCompleted ? '✔ Concluido' : item.pendingStart ? 'En espera' : item.inSafeZone ? '🛡️ Zona segura' : item.vehicleStopped ? 'VAF detenida' : '● En Vía'}</span></td>
-      <td>${item.timeIn || '—'}</td>
-      <td>${item.timeOut || 'Pendiente'}</td>
+      <td>${escapeYardText(item.timeIn || '—')}</td>
+      <td>${escapeYardText(item.timeOut || 'Pendiente')}</td>
       <td>
         ${item.fromVP && !item.isCompleted ? '' : !item.isCompleted ? `
           ${item.pendingStart ? `<button class="btn-table-action btn-start-work" onclick="iniciarActividadPTSA('${item.id}')">Iniciar actividad</button>` : ''}
@@ -1653,10 +1653,10 @@ function generateDailySheetPTSA() {
     html += `<tr><td colspan="9" style="text-align:center; padding:12px;">(Sin trabajos activos en Patio Taller al momento del corte)</td></tr>`;
   } else {
     ptsaState.crews.forEach(c => {
-      html += `<tr><td>👷 Cuadrilla</td><td><strong>${escapeYardText(c.responsible)}</strong></td><td>${PTSA_WORK_ZONES.find(zone => zone.id === c.via)?.label || c.via}</td><td>${escapeYardText(c.company)}</td><td>${escapeYardText(c.radio)}</td><td>${c.count} pers.</td><td>${c.timeIn}</td><td>${escapeYardText(c.protectedWorkZone || '—')}</td><td>${escapeYardText(c.notes)}</td></tr>`;
+      html += `<tr><td>👷 Cuadrilla</td><td><strong>${escapeYardText(c.responsible)}</strong></td><td>${escapeYardText(PTSA_WORK_ZONES.find(zone => zone.id === c.via)?.label || c.via)}</td><td>${escapeYardText(c.company)}</td><td>${escapeYardText(c.radio)}</td><td>${escapeYardText(c.count)} pers.</td><td>${escapeYardText(c.timeIn)}</td><td>${escapeYardText(c.protectedWorkZone || '—')}</td><td>${escapeYardText(c.notes)}</td></tr>`;
     });
     ptsaState.vehicles.forEach(v => {
-      html += `<tr><td>🚜 Vehículo</td><td><strong>${escapeYardText(v.vehicleType)}</strong></td><td>${PTSA_WORK_ZONES.find(zone => zone.id === v.via)?.label || v.via}</td><td>${escapeYardText(v.company)}</td><td>${escapeYardText(v.radio)}</td><td>—</td><td>${v.timeIn}</td><td>${escapeYardText(v.protectedWorkZone || '—')}</td><td>${escapeYardText(v.notes)}</td></tr>`;
+      html += `<tr><td>🚜 Vehículo</td><td><strong>${escapeYardText(v.vehicleType)}</strong></td><td>${escapeYardText(PTSA_WORK_ZONES.find(zone => zone.id === v.via)?.label || v.via)}</td><td>${escapeYardText(v.company)}</td><td>${escapeYardText(v.radio)}</td><td>—</td><td>${escapeYardText(v.timeIn)}</td><td>${escapeYardText(v.protectedWorkZone || '—')}</td><td>${escapeYardText(v.notes)}</td></tr>`;
     });
   }
   
@@ -1707,7 +1707,7 @@ function persistStatePTSA() {
       catenary: ptsaState.catenary,
       audioEnabled: ptsaState.audioEnabled
     };
-    localStorage.setItem(ptsaState.STORAGE_KEY, JSON.stringify(payload));
+    BranchWork.saveMap('PTSA', payload);
   } catch (e) {
     console.error('Error al guardar estado PTSA:', e);
   }

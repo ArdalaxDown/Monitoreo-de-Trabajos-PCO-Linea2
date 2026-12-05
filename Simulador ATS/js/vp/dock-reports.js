@@ -35,6 +35,11 @@ document.addEventListener('DOMContentLoaded', () => {
     appState.vehicles = data.vehicles;
     appState.completedJobs = data.completedJobs || [];
     appState.historyLog = data.historyLog || [];
+    if (data.catenary?.deenergizedZones) {
+      appState.catenary.deenergizedZones = data.catenary.deenergizedZones;
+      updateCatenaryButtonStatus();
+    }
+    if (data.switchesState) appState.switchesState = data.switchesState;
     if (appState.selectedTokenForQuickEdit) {
       const id = appState.selectedTokenForQuickEdit.id;
       appState.selectedTokenForQuickEdit = [...appState.crews, ...appState.vehicles].find(item => item.id === id) || null;
@@ -170,10 +175,10 @@ function renderTable() {
     const isCrew = item.type === 'crew' || item.category === 'crew';
     const isCompleted = item.isCompleted;
     const vias = [...new Set(items.map(i => i.via))].sort();
-    const viaHtml = vias.map(v => `<span class="tag-badge ${v === 'V1' ? 'tag-via-1' : 'tag-via-2'}">${v}</span>`).join(' ');
+    const viaHtml = vias.map(v => `<span class="tag-badge ${v === 'V1' ? 'tag-via-1' : 'tag-via-2'}">${spcoEsc(v)}</span>`).join(' ');
     const tramosHtml = items.length > 1 && new Set(items.map(i => i.zoneLabel)).size > 1
-      ? items.map(i => `<strong>${i.via}:</strong> ${i.zoneLabel}`).join('<br>')
-      : `<strong>${item.zoneLabel || 'Tramo asignado'}</strong>`;
+      ? items.map(i => `<strong>${spcoEsc(i.via)}:</strong> ${spcoEsc(i.zoneLabel)}`).join('<br>')
+      : `<strong>${spcoEsc(item.zoneLabel || 'Tramo asignado')}</strong>`;
     const espera = items.find(trabajo => trabajo.pendingStart);
     const todasEnZonaSegura = items.every(trabajo => trabajo.inSafeZone);
     const punto = isCrew && colorGrupoPermiso(item) ? ` <span style="color:${colorGrupoPermiso(item)}">●</span>` : '';
@@ -192,8 +197,8 @@ function renderTable() {
       <td>${spcoEsc(item.company || (isCrew ? 'Mantenimiento Vía' : 'Vía y Catenaria'))}</td>
       <td>${viaHtml}</td>
       <td>${tramosHtml}</td>
-      <td><strong style="color:#38bdf8;">${item.radio}</strong></td>
-      <td>${isCrew ? `${item.count || '?'} pers.` : (item.leader || '—')}</td>
+      <td><strong style="color:#38bdf8;">${spcoEsc(item.radio)}</strong></td>
+      <td>${isCrew ? `${spcoEsc(item.count || '?')} pers.` : spcoEsc(item.leader || '—')}</td>
       <td>
         ${isCompleted 
           ? '<span style="color:#10b981; font-weight:bold;">✔ Concluido</span>' 
@@ -201,8 +206,8 @@ function renderTable() {
               ? '<span style="color:#2dd4bf; font-weight:bold;">🛡️ Andén Seguro</span>' 
               : '<span style="color:#38bdf8; font-weight:bold;">● En Vía</span>')}
       </td>
-      <td>${item.timeIn || '—'}</td>
-      <td><strong style="color:${isCompleted ? '#a7f3d0' : '#94a3b8'};">${item.timeOut || (isCompleted ? '—' : 'Pendiente')}</strong></td>
+      <td>${spcoEsc(item.timeIn || '—')}</td>
+      <td><strong style="color:${isCompleted ? '#a7f3d0' : '#94a3b8'};">${spcoEsc(item.timeOut || (isCompleted ? '—' : 'Pendiente'))}</strong></td>
       <td>
         ${!isCompleted ? `
           ${espera ? `<button class="btn-table-action btn-start-work" onclick="iniciarActividadVP('${espera.id}')">Iniciar actividad</button>` : ''}
@@ -983,7 +988,7 @@ function persistState() {
       audioEnabled: appState.audioEnabled,
       catenary: appState.catenary
     };
-    localStorage.setItem(appState.STORAGE_KEY, JSON.stringify(payload));
+    BranchWork.saveMap('VP', payload);
   } catch (e) {
     console.error('Error al guardar en LocalStorage:', e);
   }
@@ -1257,7 +1262,7 @@ function loadPersistedState() {
   }
 
   // Si no hay datos en vía al inicio, sembrar los trabajos oficiales del turno para que la vía nunca quede vacía
-  if (!hasSavedShift && (!appState.crews || appState.crews.length === 0) && (!appState.vehicles || appState.vehicles.length === 0)) {
+  if (!ATSHubSession.connected && !hasSavedShift && (!appState.crews || appState.crews.length === 0) && (!appState.vehicles || appState.vehicles.length === 0)) {
     seedDefaultShiftWorks();
   }
 }

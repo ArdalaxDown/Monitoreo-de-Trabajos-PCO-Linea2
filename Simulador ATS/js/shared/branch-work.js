@@ -1,7 +1,7 @@
 // Cada tablero conserva sus fichas. Los ramales se consultan desde ambos mapas.
 const BranchWork = (() => {
   const branches = ['D1', 'D2'];
-  const keys = { VP: 'ATS_REPLICA_VP_V7_ULTIMATE', PTSA: 'ATS_PTSA_STATE_V1' };
+  const keys = ATSHubSession.storageKeys;
   const ns = 'http://www.w3.org/2000/svg';
   let origin;
   let target;
@@ -20,6 +20,7 @@ const BranchWork = (() => {
 
   function saveMap(map, data) {
     localStorage.setItem(keys[map], JSON.stringify(data));
+    window.dispatchEvent(new Event('ats-tracking-saved'));
   }
 
   function saveImports(importsByMap) {
@@ -35,7 +36,7 @@ const BranchWork = (() => {
     const saved = [];
     try {
       for (const change of changes) {
-        saveMap(change.map, change.state);
+        localStorage.setItem(keys[change.map], JSON.stringify(change.state));
         saved.push(change);
       }
     } catch (error) {
@@ -45,6 +46,7 @@ const BranchWork = (() => {
       }
       throw error;
     }
+    if (saved.length) window.dispatchEvent(new Event('ats-tracking-saved'));
   }
 
   function branchOf(item) {

@@ -467,7 +467,7 @@ function renderEntitiesDOM() {
       <rect x="-72" y="-58" width="144" height="18" rx="4" fill="#070d17" fill-opacity="0.94" stroke="${colorContornoTrabajo(crew, crew.inSafeZone ? "#10b981" : "#f59e0b")}" stroke-width="1.4" style="pointer-events:none;" />
       ${colorGrupoPermiso(crew) ? `<rect x="-72" y="-58" width="6" height="18" rx="2" fill="${colorContornoTrabajo(crew, colorGrupoPermiso(crew))}" style="pointer-events:none;" />` : ''}
       <text class="crew-status-label" x="0" y="-45" fill="#ffffff" font-size="9" font-weight="bold" font-family="monospace" text-anchor="middle" style="pointer-events:none;">
-        ${crew.pendingStart ? crew.responsible.slice(0, 16) : crew.inSafeZone ? "🛡️ " + crew.responsible.slice(0, 11) + " [Andén]" : "👷 " + crew.responsible.slice(0, 11) + " (" + (crew.count || "?") + "p)"}
+        ${spcoEsc(crew.pendingStart ? crew.responsible.slice(0, 16) : crew.inSafeZone ? "🛡️ " + crew.responsible.slice(0, 11) + " [Andén]" : "👷 " + crew.responsible.slice(0, 11) + " (" + (crew.count || "?") + "p)")}
       </text>
     `;
     
@@ -641,7 +641,7 @@ function renderEntitiesDOM() {
       <!-- Cartela informativa de vehiculo -->
       <rect x="-70" y="${-36 + vehLabelOffset}" width="140" height="17" rx="3.5" fill="#0a121e" stroke="${colorContornoTrabajo(veh, "#38bdf8")}" stroke-width="1.3" style="pointer-events:none;" />
       <text class="veh-status-label" x="0" y="${-24 + vehLabelOffset}" fill="#38bdf8" font-size="9" font-weight="bold" font-family="monospace" text-anchor="middle" style="pointer-events:none;">
-        🚜 ${vehLabel.slice(0, 16)}${veh.vehicleStopped ? ' · Detenida' : ''}
+        🚜 ${spcoEsc(vehLabel.slice(0, 16))}${veh.vehicleStopped ? ' · Detenida' : ''}
       </text>
     `;
     

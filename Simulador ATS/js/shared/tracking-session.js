@@ -1,0 +1,85 @@
+// Configuración publicable. Las autorizaciones se comprueban en PostgreSQL.
+const ATSHubSession = (() => {
+  const endpoint = 'https://tsuyezwneftcsxpqooud.supabase.co';
+  const publishable = 'sb_publishable_H6vS1yXc1KRS9k8Us7kkHA_L8UeJjYJ';
+  const returnUrl = 'https://ardalaxdown.github.io/Monitoreo-de-Trabajos-PCO-Linea2/Simulador%20ATS/';
+  const localKeys = { VP: 'ATS_REPLICA_VP_V7_ULTIMATE', PTSA: 'ATS_PTSA_STATE_V1' };
+  const sessionKey = 'ATS_HUB_SESSION_V1';
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  let session = null;
+  try {
+    if (hash.has('access_token') && hash.has('refresh_token')) {
+      session = {
+        access_token: hash.get('access_token'),
+        refresh_token: hash.get('refresh_token'),
+        expires_at: Number(hash.get('expires_at')) || Date.now() / 1000 + Number(hash.get('expires_in') || 3600)
+      };
+      history.replaceState(null, '', location.pathname + location.search);
+      sessionStorage.setItem(sessionKey, JSON.stringify(session));
+      sessionStorage.removeItem('ATS_HUB_VISIT_V1');
+    } else {
+      session = JSON.parse(sessionStorage.getItem(sessionKey) || 'null');
+    }
+  } catch { session = null; }
+
+  // El identificador del JWT solo separa cachés locales. El servidor autentica cada llamada.
+  let user = '';
+  try {
+    const payload = session?.access_token.split('.')[1];
+    if (payload) user = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))).sub;
+  } catch { /* Un token inválido no activa el modo compartido. */ }
+  const connected = /^[0-9a-f-]{36}$/i.test(user || '');
+  const storageKeys = connected
+    ? { VP: `ATS_HUB_${user}_VP`, PTSA: `ATS_HUB_${user}_PTSA` }
+    : localKeys;
+
+  async function post(path, body, token) {
+    const response = await fetch(endpoint + path, {
+      method: 'POST', headers: {
+        apikey: publishable, 'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000)
+    });
+    if (response.status === 204) return null;
+    const result = await response.json();
+    if (!response.ok) {
+      const error = new Error('No se pudo completar la operación en Supabase.');
+      error.code = result?.code || result?.error_code;
+      error.status = response.status;
+      throw error;
+    }
+    return result;
+  }
+
+  let refreshing;
+  async function accessToken() {
+    if (!connected) throw new Error('Inicia sesión en el seguimiento compartido.');
+    if (session.expires_at > Date.now() / 1000 + 60) return session.access_token;
+    refreshing ||= post('/auth/v1/token?grant_type=refresh_token', { refresh_token: session.refresh_token })
+      .then(next => {
+        session = next;
+        session.expires_at ||= Date.now() / 1000 + next.expires_in;
+        sessionStorage.setItem(sessionKey, JSON.stringify(session));
+        return session.access_token;
+      }).finally(() => { refreshing = null; });
+    return refreshing;
+  }
+
+  async function rpc(name, body = {}) {
+    return post(`/rest/v1/rpc/${name}`, { p_workspace: 'monitoreo', ...body }, await accessToken());
+  }
+
+  return {
+    connected, storageKeys, localKeys, rpc,
+    signIn: email => post(`/auth/v1/otp?redirect_to=${encodeURIComponent(returnUrl)}`, { email, create_user: true }),
+    async signOut() {
+      try {
+        if (connected) await post('/auth/v1/logout?scope=local', {}, await accessToken());
+      } finally {
+        sessionStorage.removeItem(sessionKey);
+        sessionStorage.removeItem('ATS_HUB_VISIT_V1');
+        location.reload();
+      }
+    }
+  };
+})();
