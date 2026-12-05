@@ -773,11 +773,7 @@ function initQuickEditCard() {
   
   btnDel.addEventListener('click', () => {
     if (!appState.selectedTokenForQuickEdit) return;
-    if (appState.selectedTokenForQuickEdit.type === 'crew') {
-      removeCrew(appState.selectedTokenForQuickEdit.id);
-    } else {
-      removeVehicle(appState.selectedTokenForQuickEdit.id);
-    }
+    filaDespejar(appState.selectedTokenForQuickEdit.id);
     card.style.display = 'none';
   });
 }
@@ -1053,7 +1049,7 @@ function showMultiCrewPopover(crews, trigger) {
       ['Mover', () => moveEntityFromTable(crew.id, null)],
       [crew.inSafeZone ? 'A vía' : 'Andén', () => filaAndén(crew.id)],
       ['Concluir', () => filaConcluir(crew.id)],
-      ['Despejar', () => removeCrew(crew.id), 'danger']
+      ['Despejar', () => filaDespejar(crew.id), 'danger']
     ];
     if (crew.pendingStart) opciones.unshift(['Iniciar actividad', () => iniciarActividadVP(crew.id)]);
     for (const [etiqueta, accion, clase] of opciones) {

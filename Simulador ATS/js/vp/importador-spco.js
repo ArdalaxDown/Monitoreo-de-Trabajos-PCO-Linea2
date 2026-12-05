@@ -327,6 +327,7 @@ function spcoConstruirFilas(parsed, seleccion = new Map()) {
     const f = {
       n: filas.length + 1,
       indice: i,
+      raw: row,
       empresa: celda(row, 'empresa'),
       ot: celda(row, 'ot'),
       responsable: celda(row, 'responsable'),
@@ -339,7 +340,7 @@ function spcoConstruirFilas(parsed, seleccion = new Map()) {
       radio: celda(row, 'radio'),
       estado: 'ok',
       mensaje: '',
-      incluir: seleccion.get(i) !== false
+      incluir: seleccion.get(JSON.stringify(row)) !== false
     };
     if (!f.empresa && !f.ot && !comentario) continue;
 
@@ -382,7 +383,7 @@ function spcoConstruirFilas(parsed, seleccion = new Map()) {
       }
       const trabajos = f.mapa === 'PTSA' ? existentesPatio : existentes;
       if (f.permiso && (otsVistas.has(f.permiso) || trabajos.some(e => e.ot === f.permiso))) {
-        avisos.push('Permiso ya cargado');
+        avisos.push('Permiso compartido con otro registro');
       }
       if (f.permiso) otsVistas.add(f.permiso);
       const traslapes = trabajos.filter(e => f.vias.includes(e.via) &&
@@ -401,8 +402,65 @@ function spcoConstruirFilas(parsed, seleccion = new Map()) {
   }
 
   if (!filas.length) return { error: 'No se encontraron trabajos. Revisa que los datos tengan encabezados y filas.' };
+  spcoDetectarDuplicados(filas, [vp, patio, BranchWork.readMap('VP'), BranchWork.readMap('PTSA')]);
   spcoMarcarConflictos(filas, vp, patio);
   return { filas };
+}
+
+function spcoClaveFicha({ ot, responsable, tipo, via, zones, equipo, raw }) {
+  const permiso = spcoNorm(ot);
+  if (!permiso && !raw) return '';
+  const tramo = via === 'D1' || via === 'D2' ? [via] : [...new Set(zones || [via])].sort();
+  return JSON.stringify([
+    permiso, BranchWork.responsibleKey(responsable), tipo, via, tramo, spcoNorm(equipo),
+    permiso ? null : raw.map(spcoNorm)
+  ]);
+}
+
+function spcoEquipoFicha(tipo, etiqueta, unidad) {
+  if (tipo === 'crew') return etiqueta;
+  const texto = spcoNorm(etiqueta).replace(/\s+SPV[-A-Z0-9]+$/, '');
+  return unidad || identificarVaf(texto) || (/\d/.test(texto) ? texto : spcoNombreVehiculo(texto, '') || texto);
+}
+
+function spcoDetectarDuplicados(filas, mapas) {
+  const registradas = new Set();
+  for (const state of mapas) {
+    const trabajos = [...(state.crews || []), ...(state.vehicles || []), ...(state.completedJobs || [])];
+    for (const item of trabajos) {
+      if (item.spcoImportKey) registradas.add(item.spcoImportKey);
+      if (!item.ot || !item.via) continue;
+      const vehiculo = item.type === 'vehicle';
+      const tipo = vehiculo ? 'vehicle' : 'crew';
+      registradas.add(spcoClaveFicha({
+        ot: item.ot, responsable: vehiculo ? item.driver || item.responsible : item.responsible,
+        tipo, via: item.via, zones: item.zones,
+        equipo: spcoEquipoFicha(tipo, vehiculo ? item.vehicleType : item.crewName, item.unitCode)
+      }));
+    }
+  }
+  for (const fila of filas) {
+    if (fila.estado === 'error') continue;
+    const tipo = fila.tipo === 'vehiculo' ? 'vehicle' : 'crew';
+    const equipo = spcoEquipoFicha(tipo, tipo === 'vehicle' ? fila.vehiculoLabel : fila.cuadrilla, fila.unidadVaf);
+    const detectadas = [];
+    fila.claves = new Map();
+    for (const via of fila.vias) {
+      const clave = spcoClaveFicha({
+        ot: fila.permiso || fila.ot, responsable: fila.responsable, tipo, via, zones: fila.zones, equipo, raw: fila.raw
+      });
+      if (registradas.has(clave)) detectadas.push(via);
+      else {
+        registradas.add(clave);
+        fila.claves.set(via, clave);
+      }
+    }
+    if (!detectadas.length) continue;
+    fila.vias = [...fila.claves.keys()];
+    const omitidas = detectadas.join(' y ');
+    fila.estado = fila.vias.length ? 'warn' : 'duplicado';
+    fila.mensaje = fila.vias.length ? `Ya registrado en ${omitidas}. Se omite esa ubicación.` : `Ya registrado en ${omitidas}.`;
+  }
 }
 
 function spcoEsTrabajoCoordinado(responsable, tipo, item, otroTipo) {
@@ -412,7 +470,7 @@ function spcoEsTrabajoCoordinado(responsable, tipo, item, otroTipo) {
 }
 
 function spcoMarcarConflictos(filas, vp, patio) {
-  const candidatas = filas.filter(f => f.estado !== 'error');
+  const candidatas = filas.filter(spcoLista);
   const proyecciones = candidatas.flatMap(f => f.vias.map(via => ({
     fila: f, via, zones: f.zones, inSafeZone: f.inSafeZone,
     responsible: f.responsable || f.permiso,
@@ -456,6 +514,10 @@ function spcoLista(fila) {
   return fila.estado === 'ok' || fila.estado === 'warn';
 }
 
+function spcoPendiente(fila) {
+  return fila.estado === 'error' || fila.estado === 'conflicto';
+}
+
 function spcoGuardarBorrador() {
   try {
     localStorage.setItem(SPCO_BORRADOR_KEY, JSON.stringify(spcoBorrador));
@@ -467,7 +529,7 @@ function spcoGuardarBorrador() {
 }
 
 function spcoValidarBorrador() {
-  const seleccion = new Map(spcoFilas.map(f => [f.indice, f.incluir]));
+  const seleccion = new Map(spcoFilas.map(f => [JSON.stringify(f.raw), f.incluir]));
   spcoFilas = spcoBorrador.length > 1
     ? spcoConstruirFilas(spcoBorrador, seleccion).filas || []
     : [];
@@ -536,15 +598,16 @@ function spcoRender() {
   }
 
   const cuenta = k => spcoFilas.filter(f => f.estado === k).length;
-  const importables = spcoFilas.filter(f => f.incluir && spcoLista(f)).length;
+  const repetidas = cuenta('duplicado');
   resumen.innerHTML =
     `<span class="spco-chip spco-chip-ok">${cuenta('ok')} OK</span>` +
     `<span class="spco-chip spco-chip-warn">${cuenta('warn')} con aviso</span>` +
     `<span class="spco-chip spco-chip-error">${cuenta('error') + cuenta('conflicto')} pendientes</span>` +
-    `<span class="spco-chip">${importables} para importar</span>`;
+    (repetidas ? `<span class="spco-chip">${repetidas} ya registradas u omitidas por repetición</span>` : '') +
+    '<span class="spco-chip" id="spco-selected-count"></span>';
 
   const encabezado = '<div class="spco-table-scroll"><table class="spco-table"><thead><tr>' +
-    '<th>Importar</th><th>N°</th><th>Estado</th><th>Empresa</th><th>Permiso</th><th>Responsable</th>' +
+    '<th><label><input type="checkbox" id="spco-select-all" aria-label="Seleccionar todos los trabajos listos"> Todos</label></th><th>N°</th><th>Estado</th><th>Empresa</th><th>Permiso</th><th>Responsable</th>' +
     '<th>Comentario PCO</th><th>Tramo</th><th>Tipo</th><th>Personas</th><th>Radio</th><th>Detalle</th>' +
     '</tr></thead><tbody>';
 
@@ -554,7 +617,7 @@ function spcoRender() {
     const tramo = `${f.vias.some(v => v === 'D1' || v === 'D2') ? 'VP + PTSA' : f.mapa} · ${f.label}${f.mapa === 'VP' ? ' · ' + f.vias.join(' + ') : ''}`;
     const tipo = f.tipo === 'vehiculo' ? '🚜 ' + spcoEsc(f.vehiculoLabel || 'Vehículo') : f.inSafeZone ? '🛡️ Andén Seguro' : '👷 A pie';
     html += `<tr class="spco-row-${f.estado}">` +
-      `<td><input type="checkbox" data-spco-idx="${i}" ${f.incluir ? 'checked' : ''}></td>` +
+      `<td><input type="checkbox" data-spco-idx="${i}" aria-label="Importar fila ${f.n}" ${f.incluir ? 'checked' : ''}></td>` +
       `<td>${f.n}</td>` +
       `<td>${spcoEstadoBadge(f)}</td>` +
       `<td>${spcoEsc(f.empresa)}</td>` +
@@ -570,7 +633,7 @@ function spcoRender() {
   });
 
   html += '</tbody></table></div>';
-  const pendientes = spcoFilas.filter(f => !spcoLista(f));
+  const pendientes = spcoFilas.filter(spcoPendiente);
   if (pendientes.length) {
     html += '<div class="spco-pendientes-heading"><h4>Pendientes de revisión</h4>' +
       '<button type="button" class="btn-table-action danger" data-spco-descartar-todas>Limpiar pendientes</button></div><div class="spco-table-scroll"><table class="spco-table spco-pendientes">' +
@@ -590,19 +653,24 @@ function spcoRender() {
     html += '</tbody></table></div>';
   }
   wrap.innerHTML = html;
-  btnImport.disabled = importables === 0;
+  spcoActualizarSeleccion();
+}
+
+function spcoActualizarSeleccion() {
+  const casillas = [...document.querySelectorAll('[data-spco-idx]')];
+  const seleccionadas = casillas.filter(casilla => casilla.checked).length;
+  const todas = document.getElementById('spco-select-all');
+  todas.checked = casillas.length > 0 && seleccionadas === casillas.length;
+  todas.indeterminate = seleccionadas > 0 && seleccionadas < casillas.length;
+  todas.disabled = !casillas.length;
+  document.getElementById('spco-selected-count').textContent = `${seleccionadas} para importar`;
+  document.getElementById('spco-import').disabled = seleccionadas === 0;
 }
 
 function spcoQuitarFilas(filas) {
   const indices = new Set(filas.map(f => f.indice));
-  const indicesRestantes = new Map();
-  spcoBorrador = spcoBorrador.filter((_, indice) => {
-    if (indices.has(indice)) return false;
-    indicesRestantes.set(indice, indicesRestantes.size);
-    return true;
-  });
+  spcoBorrador = spcoBorrador.filter((_, indice) => !indices.has(indice));
   spcoFilas = spcoFilas.filter(f => !indices.has(f.indice));
-  spcoFilas.forEach(f => { f.indice = indicesRestantes.get(f.indice); });
   spcoValidarBorrador();
 }
 
@@ -610,7 +678,7 @@ function spcoImportar() {
   spcoValidarBorrador();
   const seleccionadas = spcoFilas.filter(f => f.incluir && spcoLista(f));
   if (!seleccionadas.length) {
-    spcoAlert('error', 'Revisa los pendientes antes de importar.');
+    spcoAlert('error', 'Marca los trabajos listos que quieres importar.');
     return;
   }
 
@@ -634,6 +702,7 @@ function spcoImportar() {
         timeIn: '',
         timeOut: '',
         ot: f.permiso || f.ot,
+        spcoImportKey: f.claves.get(via),
         notes: f.observacion === null ? `Permiso ${f.permiso || f.ot || 's/n'} · ${f.zonaTexto.slice(0, 120)}` : f.observacion
       };
 
@@ -692,16 +761,18 @@ function spcoImportar() {
     loadPersistedStatePTSA();
     BranchWork.refresh();
     renderAllPTSA();
+  } else if (viaPrincipal.crews.length || viaPrincipal.vehicles.length) {
+    loadPersistedState();
+    persistState();
+    renderAll();
   } else {
-    appState.crews.push(...viaPrincipal.crews);
-    appState.vehicles.push(...viaPrincipal.vehicles);
     appState.historyLog.push(...viaPrincipal.historyLog);
     persistState();
     renderAll();
   }
   playSound('coin');
   showToast(`${creadas} ficha(s) importadas desde el SPCO.`, 'success');
-  spcoQuitarFilas(seleccionadas);
+  spcoQuitarFilas([...seleccionadas, ...spcoFilas.filter(f => f.estado === 'duplicado')]);
   if (spcoGuardarBorrador()) spcoAlert('success', `${creadas} ficha(s) importadas. Los trabajos restantes quedan en revisión.`);
 }
 
@@ -783,14 +854,22 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const btnImportar = document.getElementById('spco-import');
-  if (btnImportar) btnImportar.addEventListener('click', spcoImportar);
+  if (btnImportar) btnImportar.addEventListener('click', () => {
+    if (!navigator.locks) {
+      spcoImportar();
+      return;
+    }
+    navigator.locks.request('ats-spco-import', spcoImportar).catch(() => {
+      spcoAlert('error', 'No se pudo completar la importación. Vuelve a verificar los trabajos.');
+    });
+  });
 
   const wrap = document.getElementById('spco-table-wrap');
   if (wrap) {
     wrap.addEventListener('click', event => {
       const boton = event.target.closest('[data-spco-descartar], [data-spco-descartar-todas]');
       if (!boton) return;
-      const pendientes = spcoFilas.filter(f => !spcoLista(f));
+      const pendientes = spcoFilas.filter(spcoPendiente);
       const todas = boton.hasAttribute('data-spco-descartar-todas');
       const filas = todas ? pendientes : pendientes.filter(f => f.indice === Number(boton.dataset.spcoDescartar));
       if (!filas.length) return;
@@ -809,10 +888,18 @@ document.addEventListener('DOMContentLoaded', () => {
       if (spcoGuardarBorrador()) spcoAlert('success', 'Comentario actualizado. Revisa el resultado de la validación.');
     });
     wrap.addEventListener('change', (e) => {
-      const idx = e.target.getAttribute && e.target.getAttribute('data-spco-idx');
-      if (idx === null || idx === undefined) return;
-      spcoFilas[parseInt(idx, 10)].incluir = e.target.checked;
-      spcoRender();
+      const control = e.target;
+      if (control.id === 'spco-select-all') {
+        for (const casilla of wrap.querySelectorAll('[data-spco-idx]')) {
+          casilla.checked = control.checked;
+          spcoFilas[Number(casilla.dataset.spcoIdx)].incluir = control.checked;
+        }
+      } else if (control.hasAttribute('data-spco-idx')) {
+        spcoFilas[Number(control.dataset.spcoIdx)].incluir = control.checked;
+      } else {
+        return;
+      }
+      spcoActualizarSeleccion();
     });
   }
 });

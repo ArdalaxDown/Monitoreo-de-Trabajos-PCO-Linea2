@@ -327,9 +327,8 @@ window.filaConcluir = function(id, hora, notas) {
 };
 
 window.filaDespejar = function(id) {
-  pedirAlcanceVias('Despejar de vía', 'Elige la vía que vas a despejar.', miembrosGrupoTrabajo(id), sel => {
-    sel.forEach(m => { if (m.type === 'crew') removeCrew(m.id); else removeVehicle(m.id); });
-  });
+  pedirAlcanceVias('Despejar de vía', 'Elige qué vías o ramales quieres despejar.', miembrosGrupoTrabajo(id),
+    seleccion => despejarTrabajosVP(seleccion.map(item => item.id)), 'despeje');
 };
 
 // Copia los datos compartidos a las demás vías del mismo trabajo cuando se editó "ambas vías"
@@ -423,49 +422,29 @@ window.focusEntityOnMap = function(entityId) {
   }
 };
 
-window.removeCrew = function(crewId) {
-  const idx = appState.crews.findIndex(c => c.id === crewId);
-  if (idx !== -1) {
-    const crew = appState.crews[idx];
-    appState.crews.splice(idx, 1);
+function despejarTrabajosVP(ids) {
+  const seleccion = new Set(ids);
+  const trabajos = [...appState.crews, ...appState.vehicles].filter(item => seleccion.has(item.id));
+  if (!trabajos.length) return;
+  const timestamp = new Date().toISOString();
+  appState.crews = appState.crews.filter(item => !seleccion.has(item.id));
+  appState.vehicles = appState.vehicles.filter(item => !seleccion.has(item.id));
+  for (const item of trabajos) {
+    const crew = item.type === 'crew';
     appState.historyLog.push({
-      timestamp: new Date().toISOString(),
-      action: 'SALIDA_CUADRILLA',
-      detail: `Cuadrilla ${crew.responsible} desocupó la vía.`
+      timestamp,
+      action: crew ? 'SALIDA_CUADRILLA' : 'SALIDA_VEHICULO',
+      detail: `${item.responsible || item.vehicleType} desocupó ${item.via} · ${item.zoneLabel || 'Vía Principal'}.`
     });
-    
-    const popover = document.getElementById('multicrew-popover');
-    if (popover) popover.hidden = true;
-    const card = document.getElementById('token-quickcard');
-    if (card) card.style.display = 'none';
-    
-    playSound('jump');
-    persistState();
-    renderAll();
-    showToast(`Cuadrilla de ${crew.responsible} desocupó la vía.`, 'warning');
   }
-};
-
-window.removeVehicle = function(vehId) {
-  const idx = appState.vehicles.findIndex(v => v.id === vehId);
-  if (idx !== -1) {
-    const veh = appState.vehicles[idx];
-    appState.vehicles.splice(idx, 1);
-    appState.historyLog.push({
-      timestamp: new Date().toISOString(),
-      action: 'SALIDA_VEHICULO',
-      detail: `Vehículo ${veh.vehicleType} concluyó maniobras y salió de vía principal.`
-    });
-    
-    const card = document.getElementById('token-quickcard');
-    if (card) card.style.display = 'none';
-    
-    playSound('jump');
-    persistState();
-    renderAll();
-    showToast(`Vehículo ${veh.vehicleType} concluyó maniobra.`, 'warning');
-  }
-};
+  document.getElementById('multicrew-popover').hidden = true;
+  document.getElementById('token-quickcard').style.display = 'none';
+  if (seleccion.has(appState.selectedTokenForQuickEdit?.id)) appState.selectedTokenForQuickEdit = null;
+  playSound('jump');
+  persistState();
+  renderAll();
+  showToast(`Trabajo despejado de ${[...new Set(trabajos.map(item => item.via))].join(' y ')}.`, 'warning');
+}
 
 // ------------------------------------------------------------------------------
 // 17. PARTE DIARIO OFICIAL DE GUARDIA (IMPRIMIBLE / FIRMAS SPCO Y OPERADOR)

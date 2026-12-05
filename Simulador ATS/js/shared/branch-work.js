@@ -101,7 +101,7 @@ const BranchWork = (() => {
         const pt = path.getPointAtLength(path.getTotalLength() * (i + 1) / (jobs.length + 1));
         const name = String(item.responsible || item.vehicleType || item.id);
         const group = svg('g', { transform: `translate(${pt.x * scale} ${pt.y * scale + (item.inSafeZone ? (yard ? 24 : -12) : 0)})`,
-          'data-origin': origin, 'data-branch': branch, class: item.pendingStart ? 'pending-activity' : '' });
+          'data-origin': origin, 'data-branch': branch, 'data-work-id': item.id, class: item.pendingStart ? 'pending-activity' : '' });
         const title = svg('title', {});
         title.textContent = [origin, branch, name, item.ot, item.pendingStart ? 'En espera' : item.inSafeZone ? 'Zona segura' : item.vehicleStopped ? 'VAF detenida' : 'En vía'].filter(Boolean).join(' · ');
         const vehicle = item.type === 'vehicle';

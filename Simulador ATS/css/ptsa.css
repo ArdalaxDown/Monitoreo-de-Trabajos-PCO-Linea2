@@ -240,6 +240,9 @@
 .yard-track-badge text { fill: #e6f5ff; }
 .yard-token-label { fill: #070d17; fill-opacity: .94; stroke-width: 1.4; }
 .crew-token.yard-token-safe .yard-token-label { stroke: #10b981; }
+.yard-token-selected { filter: drop-shadow(0 0 5px #38bdf8); }
+.yard-token-selected.pending-activity { filter: grayscale(1) drop-shadow(0 0 5px #38bdf8); }
+#bottom-dock.work-dock-lateral .work-table tr[aria-current="true"] td { background: #192f47; }
 .yard-token-name { font-family: ui-monospace, monospace; }
 
 @media (max-width: 1120px) {

@@ -115,6 +115,7 @@ function createYardTokenPTSA(item, zone) {
     : renderVehicleRoleAccessory(item, index);
   const g = document.createElementNS(ns, 'g');
   g.id = 'token-' + item.id;
+  g.dataset.workId = item.id;
   g.setAttribute('class', crew ? 'crew-token' : 'vehicle-token');
   if (item.pendingStart) g.classList.add('pending-activity');
   if (item.vehicleStopped) g.classList.add('yard-token-stopped');

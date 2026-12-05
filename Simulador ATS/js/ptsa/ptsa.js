@@ -192,9 +192,11 @@ document.addEventListener('DOMContentLoaded', () => {
   initDailySheetModalPTSA();
   
   BranchWork.init('PTSA');
+  window.addEventListener('ats-sprites-ready', renderYardContextPTSA);
   window.addEventListener('ats-branch-work-changed', () => {
     renderTablePTSA();
     updateCountersPTSA();
+    renderYardContextPTSA();
   });
   loadPersistedStatePTSA();
   renderAllPTSA();
@@ -776,13 +778,16 @@ function selectYardFocusPTSA(selection) {
 
 function renderYardContextPTSA() {
   const { mapSelection, crews, vehicles } = ptsaState;
-  const item = mapSelection?.id && [...crews, ...vehicles].find(job => job.id === mapSelection.id);
+  const item = mapSelection?.id && (mapSelection.fromVP
+    ? BranchWork.branchJobs(BranchWork.readMap('VP')).find(job => job.id === mapSelection.id)
+    : [...crews, ...vehicles].find(job => job.id === mapSelection.id));
+  if (mapSelection?.id && !item) ptsaState.mapSelection = null;
   const zoneId = item?.via ?? (mapSelection?.id ? null : mapSelection?.zone);
   const zone = PTSA_WORK_ZONES.find(work => work.id === zoneId);
   const name = document.getElementById('ptsa-context-title');
   const route = document.getElementById('ptsa-context-route');
   const status = document.getElementById('ptsa-context-status');
-  name.textContent = item ? item.responsible || item.vehicleType || 'Trabajo en PTSA' : zone?.label ?? 'Patio Taller';
+  name.textContent = item ? item.responsible || item.driver || item.vehicleType || 'Trabajo en PTSA' : zone?.label ?? 'Patio Taller';
   route.hidden = !item || !zone;
   route.textContent = route.hidden ? '' : zone.label;
   document.getElementById('ptsa-context-clear').hidden = !zone;
@@ -800,6 +805,16 @@ function renderYardContextPTSA() {
 
   document.querySelectorAll('#work-span-layer [data-work-zone]').forEach(span => {
     span.classList.toggle('vp-span-selected', span.dataset.workZone === zoneId);
+  });
+  const capa = mapSelection?.fromVP ? 'other-map-work' : 'dynamic-entities-layer';
+  document.querySelector('#ptsa-plan .yard-token-selected')?.classList.remove('yard-token-selected');
+  if (item) {
+    document.querySelector(`#${capa} [data-work-id="${CSS.escape(String(item.id))}"]`)?.classList.add('yard-token-selected');
+  }
+  document.querySelectorAll('#work-table-body tr[data-work-id]').forEach(row => {
+    const selected = !!item && row.dataset.workId === item.id && (row.dataset.fromVp === 'true') === !!mapSelection.fromVP;
+    if (selected) row.setAttribute('aria-current', 'true');
+    else row.removeAttribute('aria-current');
   });
 }
 
@@ -993,7 +1008,8 @@ function initQuickEditCardPTSA() {
       tok.zones = [newVia];
       tok.zoneLabel = trk ? trk.name : newVia;
       
-      tok.responsible = respInput.value.trim() || tok.responsible;
+      const responsable = tok.type === 'vehicle' ? 'driver' : 'responsible';
+      tok[responsable] = respInput.value.trim() || tok[responsable];
       tok.company = compSelect.value.trim();
       tok.radio = radioInput.value.trim() || tok.radio;
       tok.notes = notesInput.value.trim() || tok.notes;
@@ -1031,7 +1047,7 @@ function initQuickEditCardPTSA() {
 
 function openQuickEditPTSA(item, clientX, clientY) {
   ptsaState.selectedTokenForQuickEdit = item;
-  if (!item.fromVP) selectYardFocusPTSA({ id: item.id });
+  selectYardFocusPTSA({ id: item.id, fromVP: !!item.fromVP });
   const card = document.getElementById('token-quickcard');
   const title = document.getElementById('quickcard-title');
   const respInput = document.getElementById('quickcard-resp');
@@ -1049,7 +1065,7 @@ function openQuickEditPTSA(item, clientX, clientY) {
   detener.textContent = item.vehicleStopped ? 'Reanudar VAF' : 'Detener VAF';
   
   title.innerHTML = `<span>${item.type === 'crew' ? '👷' : '🚜'}</span> Editar trabajo ${item.fromVP ? 'de VP' : 'en PTSA'} <span style="cursor:pointer;" id="quickcard-close">✕</span>`;
-  respInput.value = (item.type === 'vehicle' && item.fromVP ? item.driver : item.responsible) || item.vehicleType;
+  respInput.value = (item.type === 'vehicle' ? item.driver || item.responsible : item.responsible) || item.vehicleType;
   compSelect.value = item.company || 'Taller Material Rodante';
   radioInput.value = item.radio || 'Ch-01 / Maniobras';
   notesInput.value = item.notes || '';
@@ -1238,6 +1254,7 @@ function actuarRamalVP(id, accion, cambios) {
   BranchWork.refresh();
   renderTablePTSA();
   updateCountersPTSA();
+  renderYardContextPTSA();
   showToast(`Trabajo actualizado en ${item.via}.`, 'success');
   return true;
 }
@@ -1292,8 +1309,7 @@ function renderTablePTSA() {
       <td>
         ${item.fromVP && !item.isCompleted ? '' : !item.isCompleted ? `
           ${item.pendingStart ? `<button class="btn-table-action btn-start-work" onclick="iniciarActividadPTSA('${item.id}')">Iniciar actividad</button>` : ''}
-          ${zone ? `<button class="btn-table-action" onclick="focusPTSA('${item.via}')">Ver</button>`
-            : '<span>Tramo anterior · fuera del plano</span>'}
+          ${zone ? '' : '<span>Tramo anterior · fuera del plano</span>'}
           ${isCrew || !item.pendingStart ? `<button class="btn-table-action ${isCrew ? 'btn-safe-zone' : ''}" onclick="cambiarEstadoTrabajoPorIdPTSA('${item.id}')">${isCrew ? item.inSafeZone ? 'Volver a vía' : 'Zona segura' : item.vehicleStopped ? 'Reanudar VAF' : 'Detener VAF'}</button>` : ''}
           <button class="btn-table-action btn-finish-action" onclick="concludeJobPTSA('${item.id}')">Concluir</button>
           <button class="btn-table-action danger" onclick="removeEntityPTSA('${item.id}')">Despejar</button>
@@ -1305,7 +1321,6 @@ function renderTablePTSA() {
     if (item.fromVP && !item.isCompleted) {
       const botones = [
         ...(item.pendingStart ? [['Iniciar actividad', 'iniciar', 'btn-start-work']] : []),
-        ['Ver', 'ver'],
         ['Editar', 'editar'],
         ...(isCrew || !item.pendingStart ? [[isCrew
           ? (item.inSafeZone ? 'Volver a vía' : 'Zona segura')
@@ -1319,14 +1334,41 @@ function renderTablePTSA() {
         boton.className = `btn-table-action ${clase}`;
         boton.textContent = label;
         boton.addEventListener('click', () => {
-          if (accion === 'ver') focusPTSA(item.via);
-          else if (accion === 'editar') openQuickEditPTSA(item);
+          if (accion === 'editar') openQuickEditPTSA(item);
           else actuarRamalVP(item.id, accion);
         });
         acciones.appendChild(boton);
       }
     }
     if (!item.isCompleted) {
+      const ver = document.createElement('button');
+      ver.type = 'button';
+      ver.className = 'btn-table-action';
+      ver.textContent = 'Ver';
+      ver.title = 'Seleccionar trabajo en el plano';
+      const seleccionar = () => selectYardFocusPTSA({ id: item.id, fromVP: !!item.fromVP });
+      ver.addEventListener('click', seleccionar);
+      acciones.insertBefore(ver, acciones.querySelector('.btn-start-work')?.nextSibling || acciones.firstChild);
+      if (!item.fromVP) {
+        const editar = document.createElement('button');
+        editar.type = 'button';
+        editar.className = 'btn-table-action';
+        editar.textContent = 'Editar';
+        editar.addEventListener('click', () => {
+          const trabajo = [...ptsaState.crews, ...ptsaState.vehicles].find(job => job.id === item.id);
+          if (trabajo) openQuickEditPTSA(trabajo);
+        });
+        ver.after(editar);
+      }
+      tr.dataset.workId = item.id;
+      tr.dataset.fromVp = String(!!item.fromVP);
+      if (ptsaState.mapSelection?.id === item.id && !!ptsaState.mapSelection.fromVP === !!item.fromVP) {
+        tr.setAttribute('aria-current', 'true');
+      }
+      tr.addEventListener('click', event => {
+        if (!event.target.closest('button')) seleccionar();
+      });
+
       const move = document.createElement('button');
       move.type = 'button';
       move.className = 'btn-table-action btn-move-action';
@@ -1390,16 +1432,6 @@ window.iniciarActividadPTSA = function(id) {
   item.timeIn = new Date().toLocaleTimeString('es-PE', { hour12: false, hour: '2-digit', minute: '2-digit' });
   persistStatePTSA();
   renderAllPTSA();
-};
-
-window.focusPTSA = function(viaId) {
-  const trk = PTSA_WORK_ZONES.find(t => t.id === viaId);
-  if (trk) {
-    const { x, y } = positionInZonePTSA(trk);
-    selectYardFocusPTSA({ zone: viaId });
-    smoothGlideToPoint(x, y);
-    playSound('coin');
-  }
 };
 
 function updateCountersPTSA() {
