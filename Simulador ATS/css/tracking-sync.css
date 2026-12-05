@@ -45,6 +45,8 @@
 
 .ats-access-panel::backdrop { background: #0b1421; }
 
+.ats-access-panel p { overflow-wrap: anywhere; }
+
 .ats-access-panel form {
   display: grid;
   gap: .85rem;

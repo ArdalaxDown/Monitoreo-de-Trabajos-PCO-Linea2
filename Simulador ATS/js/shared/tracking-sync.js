@@ -25,8 +25,8 @@
   panel.innerHTML = `
     <header><h2 id="ats-sync-title">${hub.connected && !hub.pendingInvitation ? 'Seguimiento compartido' : 'Ingresar al ATS'}</h2><button type="button" data-close-sync>Cerrar</button></header>
     <form data-signin>
-      <label>Correo registrado <input type="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" required></label>
-      <button type="submit">Enviar enlace de acceso</button>
+      <label>Correo de acceso <input type="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" required></label>
+      <button type="submit">Continuar</button>
     </form>
     <p role="status" data-sync-status></p>
     <div class="ats-sync-actions">
@@ -196,28 +196,10 @@
   get('signin').hidden = hub.connected;
   get('logout-sync').hidden = !hub.connected;
   get('logout-sync').addEventListener('click', () => hub.signOut().catch(() => notify('No se pudo cerrar la sesión.')));
-  get('signin').addEventListener('submit', async event => {
+  get('signin').addEventListener('submit', event => {
     event.preventDefault();
-    const form = event.currentTarget;
-    const button = form.querySelector('button');
-    button.disabled = true;
-    notify('Solicitando el enlace de acceso…', true);
-    try {
-      await hub.signIn(form.elements.email.value.trim().toLowerCase());
-      notify('Revisa tu correo y abre el enlace para iniciar sesión.', true);
-    } catch (error) {
-      if (error.status === 429) {
-        notify('El servicio de correo alcanzó su límite de envíos. Espera unos minutos antes de volver a intentarlo.', true);
-      } else if (error.code === 'email_address_not_authorized' || (error.status === 500 && error.code === 'unexpected_failure')) {
-        notify('El envío automático a este buzón no está disponible. Solicita un enlace personal al administrador del ATS.', true);
-      } else if (error.code === 'signup_disabled' || error.code === 'user_not_found' || error.code === 'otp_disabled') {
-        notify('Usa el correo registrado para el piloto. Si necesitas acceso, comunícate con el administrador del ATS.', true);
-      } else {
-        notify('No se pudo enviar el enlace. Verifica tu correo e inténtalo de nuevo.', true);
-      }
-    } finally {
-      button.disabled = false;
-    }
+    const email = event.currentTarget.elements.email.value.trim();
+    notify(`Abre el enlace que el administrador envió a ${email}. Si todavía no lo tienes, comunícate con el administrador del ATS.`, true);
   });
 
   recover.addEventListener('click', () => {
@@ -286,7 +268,7 @@
     });
   } else {
     notify(hub.expiredLink
-      ? 'El enlace venció o ya se utilizó. Solicita uno nuevo con tu correo registrado.'
-      : 'Usa tu correo registrado para ingresar a Vía Principal y Patio Taller.', true);
+      ? 'El enlace venció o ya se utilizó. Comunícate con el administrador si necesitas uno nuevo.'
+      : 'Para ingresar, abre el enlace que el administrador envió a tu correo de acceso.', true);
   }
 })();

@@ -82,6 +82,12 @@ const ATSHubSession = (() => {
   window.addEventListener('pageshow', event => {
     if (event.persisted && accountOf(currentSession()) !== user) location.reload();
   });
+  window.addEventListener('hashchange', () => {
+    const callback = new URLSearchParams(location.hash.slice(1));
+    if (callback.has('ats_invite') || callback.has('access_token') || callback.has('error_code')) {
+      location.reload();
+    }
+  });
 
   async function post(path, body, token) {
     const response = await fetch(endpoint + path, {
@@ -153,7 +159,6 @@ const ATSHubSession = (() => {
       }).toString();
       window.location.replace(verify.href);
     },
-    signIn: email => post(`/auth/v1/otp?redirect_to=${encodeURIComponent(returnUrl)}`, { email, create_user: false }),
     async signOut() {
       try {
         if (connected) await post('/auth/v1/logout?scope=local', {}, await accessToken());
