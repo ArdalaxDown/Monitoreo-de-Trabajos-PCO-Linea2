@@ -58,7 +58,7 @@ const SPCO_RAMAL = {
 };
 
 const SPCO_DESDE_PTSA = document.body.classList.contains('ptsa-body');
-const SPCO_BORRADOR_KEY = 'ATS_SPCO_BORRADOR_V1';
+const SPCO_BORRADOR_KEY = ATSHubSession.draftKey;
 let spcoFilas = [];
 let spcoBorrador = [];
 

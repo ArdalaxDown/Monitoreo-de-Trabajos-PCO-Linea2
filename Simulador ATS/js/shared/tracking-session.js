@@ -3,7 +3,6 @@ const ATSHubSession = (() => {
   const endpoint = 'https://tsuyezwneftcsxpqooud.supabase.co';
   const publishable = 'sb_publishable_H6vS1yXc1KRS9k8Us7kkHA_L8UeJjYJ';
   const returnUrl = 'https://ardalaxdown.github.io/Monitoreo-de-Trabajos-PCO-Linea2/Simulador%20ATS/';
-  const localKeys = { VP: 'ATS_REPLICA_VP_V7_ULTIMATE', PTSA: 'ATS_PTSA_STATE_V1' };
   const sessionKey = 'ATS_HUB_SESSION_V1';
   const hash = new URLSearchParams(window.location.hash.slice(1));
   const invitationToken = hash.get('ats_invite');
@@ -33,9 +32,10 @@ const ATSHubSession = (() => {
     if (payload) user = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))).sub;
   } catch { /* Un token inválido no activa el modo compartido. */ }
   const connected = /^[0-9a-f-]{36}$/i.test(user || '');
-  const storageKeys = connected
-    ? { VP: `ATS_HUB_${user}_VP`, PTSA: `ATS_HUB_${user}_PTSA` }
-    : localKeys;
+  // Las cachés de versiones anteriores no deben volver a cargar trabajos previos al arranque compartido.
+  const storagePrefix = `ATS_HUB_V2_${connected ? user : 'SIGNED_OUT'}`;
+  const storageKeys = { VP: `${storagePrefix}_VP`, PTSA: `${storagePrefix}_PTSA` };
+  const draftKey = `${storagePrefix}_SPCO`;
 
   async function post(path, body, token) {
     const response = await fetch(endpoint + path, {
@@ -74,7 +74,7 @@ const ATSHubSession = (() => {
   }
 
   return {
-    connected, storageKeys, localKeys, rpc, pendingInvitation,
+    connected, storageKeys, draftKey, rpc, pendingInvitation,
     acceptInvitation() {
       if (!pendingInvitation) return;
       const verify = new URL(endpoint + '/auth/v1/verify');

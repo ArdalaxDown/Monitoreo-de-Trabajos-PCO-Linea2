@@ -29,7 +29,6 @@
     <p role="status" data-sync-status></p>
     <div class="ats-sync-actions">
       <button type="button" data-accept-invitation hidden>Aceptar la invitación</button>
-      <button type="button" data-first-sync hidden>Usar seguimiento de este navegador</button>
       <button type="button" data-recover-sync hidden>Cargar última versión compartida</button>
       <button type="button" data-retry-sync hidden>Volver a conectar</button>
       <button type="button" data-admin-sync hidden>Administrar accesos y cambios</button>
@@ -42,7 +41,6 @@
   document.body.appendChild(panel);
   const get = name => panel.querySelector(`[data-${name}]`);
   const close = get('close-sync');
-  const seed = get('first-sync');
   const recover = get('recover-sync');
   const retry = get('retry-sync');
   const admin = get('admin-sync');
@@ -53,10 +51,10 @@
     if (blocked && !panel.open) panel.showModal();
   }
 
-  function snapshot(keys) {
+  function snapshot() {
     const seguimiento = { borradorSPCO: null };
     for (const name of maps) {
-      const data = JSON.parse(localStorage.getItem(keys[name]) || 'null');
+      const data = JSON.parse(localStorage.getItem(hub.storageKeys[name]) || 'null');
       if (data === null) { seguimiento[name] = null; continue; }
       if (!Array.isArray(data.crews) || !Array.isArray(data.vehicles)) throw new Error('Seguimiento local inválido.');
       seguimiento[name] = Object.fromEntries(
@@ -90,13 +88,12 @@
       changes.push({ key, oldValue: previous, newValue: updated });
     }
     for (const change of changes) window.dispatchEvent(new StorageEvent('storage', change));
-    baseline = JSON.stringify(snapshot(hub.storageKeys));
+    baseline = JSON.stringify(snapshot());
   }
 
   function statusReady() {
     indicator.textContent = access.may_write ? 'ATS compartido' : 'ATS compartido · lectura';
     notify(`Seguimiento al día · revisión ${revision}.`);
-    seed.hidden = true;
     retry.hidden = true;
     recover.hidden = true;
     admin.hidden = !access.is_admin;
@@ -134,10 +131,10 @@
       const [remote] = await hub.rpc('ats_read_tracking');
       if (pending) return;
       if (!remote) {
-        seed.hidden = !access.may_write;
-        notify(access.may_write
-          ? 'El espacio compartido está vacío. Puedes cargar la copia local de este navegador.'
-          : 'El administrador todavía debe cargar el seguimiento inicial.', true);
+        ready = false;
+        indicator.textContent = 'ATS · sin seguimiento';
+        retry.hidden = false;
+        notify('El seguimiento compartido aún no está disponible. Vuelve a conectar o avisa al administrador.', true);
         return;
       }
       const initial = !ready;
@@ -155,18 +152,14 @@
   }
 
   async function write() {
-    if (busy || conflict || !pending) return;
+    if (busy || conflict || !ready || !pending) return;
     const desired = pending;
-    const initial = !ready;
     busy = true;
     try {
       revision = await hub.rpc('ats_write_tracking', { p_revision: revision, p_snapshot: desired });
-      if (initial) localCopy(desired);
-      ready = true;
       baseline = JSON.stringify(desired);
       if (pending === desired) pending = null;
       statusReady();
-      if (initial && panel.open) panel.close();
     } catch (error) {
       restoreControls(error);
     } finally {
@@ -187,8 +180,8 @@
       void refresh();
       return;
     }
-    const current = snapshot(hub.storageKeys);
-    if (JSON.stringify(current) === baseline) return;
+    const current = snapshot();
+    if (!pending && JSON.stringify(current) === baseline) return;
     pending = current;
     indicator.textContent = 'ATS · guardando…';
     clearTimeout(timer);
@@ -208,24 +201,16 @@
     button.disabled = true;
     try {
       await hub.signIn(form.elements.email.value.trim());
-      notify('Revisa tu correo y abre el enlace para iniciar sesión.');
+      notify('Revisa tu correo y abre el enlace para iniciar sesión.', true);
     } catch (error) {
       notify(error.code === 'email_address_not_authorized'
         ? 'El correo de prueba de Supabase solo envía enlaces al equipo del proyecto.'
-        : 'No se pudo enviar el enlace. Revisa el correo o inténtalo de nuevo en unos minutos.');
+        : 'No se pudo enviar el enlace. Revisa el correo o inténtalo de nuevo en unos minutos.', true);
     } finally {
       button.disabled = false;
     }
   });
 
-  seed.addEventListener('click', () => {
-    try {
-      pending = snapshot(hub.localKeys);
-      void write();
-    } catch {
-      notify('La copia de este navegador requiere revisión antes de cargarla.', true);
-    }
-  });
   recover.addEventListener('click', () => {
     conflict = false;
     pending = null;
@@ -286,7 +271,11 @@
     void refresh();
     setInterval(orderedTick, 5000);
     window.addEventListener('focus', orderedTick);
+    window.addEventListener('online', orderedTick);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) void orderedTick();
+    });
   } else {
-    notify('Modo local. Inicia sesión para ver el seguimiento compartido desde cualquier equipo.');
+    notify('Inicia sesión para abrir el seguimiento compartido de VP y PTSA.', true);
   }
 })();
