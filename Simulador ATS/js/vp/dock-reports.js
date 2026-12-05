@@ -27,6 +27,24 @@ document.addEventListener('DOMContentLoaded', () => {
   loadPersistedState();
   renderAll();
   initAnimationEngine();
+  const syncWork = event => {
+    if (event.type === 'storage' && event.key !== appState.STORAGE_KEY) return;
+    const data = BranchWork.readMap('VP');
+    if (!Array.isArray(data.crews) || !Array.isArray(data.vehicles)) return;
+    appState.crews = data.crews;
+    appState.vehicles = data.vehicles;
+    appState.completedJobs = data.completedJobs || [];
+    appState.historyLog = data.historyLog || [];
+    if (appState.selectedTokenForQuickEdit) {
+      const id = appState.selectedTokenForQuickEdit.id;
+      appState.selectedTokenForQuickEdit = [...appState.crews, ...appState.vehicles].find(item => item.id === id) || null;
+      if (!appState.selectedTokenForQuickEdit) document.getElementById('token-quickcard').style.display = 'none';
+    }
+    cargarVariantesSprite(data.spriteVariants);
+    renderAll();
+  };
+  window.addEventListener('storage', syncWork);
+  window.addEventListener('pageshow', event => { if (event.persisted) syncWork(event); });
 
 });
 
@@ -223,24 +241,19 @@ function renderTable() {
 window.iniciarActividadVP = function(id) {
   const pendientes = miembrosGrupoTrabajo(id).filter(item => item.pendingStart);
   if (!pendientes.length) return;
-  const ocupacion = {
-    crews: appState.crews.filter(item => !item.pendingStart),
-    vehicles: appState.vehicles.filter(item => !item.pendingStart)
-  };
-  for (const item of pendientes) {
-    if (!item.inSafeZone) {
-      const resultado = checkZonesConflict(item.zones, item.via, item.type, item.id, ocupacion);
-      if (resultado.conflict) {
-        showToast(resultado.reason, 'danger');
-        return;
-      }
-    }
-    ocupacion[item.type === 'crew' ? 'crews' : 'vehicles'].push(item);
+  const plan = BranchWork.planStart(pendientes, BranchWork.activeOccupancy(appState),
+    (item, ocupacion, inicioDetenido) =>
+      checkZonesConflict(item.zones, item.via, item.type, item.id, ocupacion, inicioDetenido));
+  if (plan.conflict) {
+    showToast(plan.reason, 'danger');
+    return;
   }
+  if (!BranchWork.confirmStopped(plan)) return;
   const ahora = new Date();
   const hora = ahora.toLocaleTimeString('es-PE', { hour12: false, hour: '2-digit', minute: '2-digit' });
   for (const item of pendientes) {
     item.pendingStart = false;
+    if (plan.stopped.has(item.id)) item.vehicleStopped = true;
     item.timeIn = hora;
     appState.historyLog.push({
       timestamp: ahora.toISOString(), action: 'INICIO_ACTIVIDAD',

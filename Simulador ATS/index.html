@@ -100,7 +100,7 @@
         <span>📝</span> Reporte SPCO
       </button>
 
-      <button class="action-btn btn-import-spco" id="btn-open-spco-import" title="Copiar trabajos del Excel del SPCO, verificarlos en una tabla e importarlos a la vía">
+      <button class="action-btn btn-import-spco" id="btn-open-spco-import" title="Copiar trabajos del Excel del SPCO, verificarlos en una tabla e importarlos a su mapa">
         <span>📥</span> Importar SPCO
       </button>
 
@@ -1038,45 +1038,6 @@
   </div>
 
   <!-- ==========================================================================
-       MODAL: IMPORTAR TRABAJOS DEL SPCO (COPIAR DESDE EXCEL → VERIFICAR → VÍA)
-       ========================================================================== -->
-  <div class="modal-overlay" id="modal-import-spco">
-    <div class="modal-window spco-modal-window">
-      <div class="modal-header">
-        <h3><span>📥</span> Importar trabajos del SPCO</h3>
-        <button class="modal-close-btn" data-close="modal-import-spco">✕</button>
-      </div>
-
-      <div class="modal-body">
-        <p class="spco-help">
-          Copia desde Excel las columnas con encabezados (EMPRESA CONTRATISTA, ORDEN DE TRABAJO, RESPONSABLE DEL TRABAJO,
-          COMENTARIOS DEL PCO, RADIO TETRA y, si existe, USO DE VAF / TREN) y pégalas aquí.
-          <br>Bloque SPCO: <code>UBICACIÓN: D2 | N PERSONAS: 5 | VAF NÚMERO: NO | OBS: retiro de pértiga</code>
-          <br>En VAF NÚMERO escribe la unidad o el tipo de vehículo (por ejemplo 112, Bivial o Manlift). Usa NO, NINGUNA o deja el campo vacío para trabajos a pie. En OBS puedes indicar ZONA SEGURA o SIN INGRESO A VÍA. Para Patio Taller usa TK1 a TK5, TestTrack o ZM.
-          <br>También se aceptan comentarios anteriores como <code>E20-E21 via 2</code> o <code>PV20 - E24</code>.
-          <br>Sin vía = ambas vías. Con "via 1" o "via 2" = solo esa vía.
-          <br>Vehículo si aparece VAF, DRESINA, UNIMON, BIVIAL, LOCOMOTORA, etc. Si no aparece ninguna, es a pie.
-        </p>
-        <textarea id="spco-input" class="spco-input" aria-label="Datos de Excel con encabezados" placeholder="Pega aquí los datos copiados desde Excel (con encabezados)"></textarea>
-
-        <div class="spco-actions">
-          <button type="button" class="action-btn btn-primary" id="spco-process">Procesar y verificar</button>
-          <button type="button" class="action-btn" id="spco-clear">Limpiar texto</button>
-        </div>
-
-        <div id="spco-alert" class="spco-alert" hidden></div>
-        <div id="spco-summary" class="spco-summary"></div>
-        <div id="spco-table-wrap"></div>
-      </div>
-
-      <div class="modal-footer">
-        <button type="button" class="action-btn btn-primary" id="spco-import" disabled>Importar seleccionados</button>
-        <button type="button" class="action-btn" data-close="modal-import-spco">Cerrar</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==========================================================================
        MODAL: ALCANCE DE ACCIÓN PARA TRABAJOS EN DOS VÍAS (AMBAS O SOLO UNA)
        ========================================================================== -->
   <div class="modal-overlay" id="modal-group-scope">
@@ -1334,16 +1295,17 @@
   <div id="toast-container"></div>
 
   <!-- Script Principal del Simulador -->
-  <script src="js/shared/branch-work.js?v=20261204_zona_manual"></script>
+  <script src="js/shared/branch-work.js?v=20261205_importacion_coordinada"></script>
+  <script src="js/shared/vp-occupancy.js?v=20261205_importacion_coordinada"></script>
   <script src="js/shared/crew-actions.js?v=20261203_spritecast"></script>
-  <script src="js/vp/config-topology.js?v=20261203_bitacora_estados"></script>
-  <script src="js/vp/safety-interlocking.js?v=20261204_bitacora_permiso"></script>
+  <script src="js/vp/config-topology.js?v=20261205_spco_patio"></script>
+  <script src="js/vp/safety-interlocking.js?v=20261205_spco_patio"></script>
   <script src="js/vp/audio-arcade.js?v=20261125_05"></script>
-  <script src="js/vp/sprites-catalog.js?v=20261203_rendimiento"></script>
+  <script src="js/vp/sprites-catalog.js?v=20261205_carga_atlas"></script>
   <script src="js/vp/render-map.js?v=20261203_rendimiento"></script>
   <script src="js/vp/drag-interactions.js?v=20261204_bitacora_permiso"></script>
   <script src="js/vp/animation-engine.js?v=20261203_rendimiento"></script>
-  <script src="js/vp/dock-reports.js?v=20261204_bitacora_permiso"></script>
-  <script src="js/vp/importador-spco.js?v=20261204_responsable_mixto"></script>
+  <script src="js/vp/dock-reports.js?v=20261205_spco_patio"></script>
+  <script src="js/vp/importador-spco.js?v=20261205_importacion_coordinada"></script>
 </body>
 </html>

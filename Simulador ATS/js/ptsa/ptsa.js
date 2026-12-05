@@ -192,6 +192,10 @@ document.addEventListener('DOMContentLoaded', () => {
   initDailySheetModalPTSA();
   
   BranchWork.init('PTSA');
+  window.addEventListener('ats-branch-work-changed', () => {
+    renderTablePTSA();
+    updateCountersPTSA();
+  });
   loadPersistedStatePTSA();
   renderAllPTSA();
   initAnimationEnginePTSA();
@@ -317,9 +321,11 @@ function initPegmanDragDropPTSA() {
   
   const chipCrew = document.getElementById('chip-crew');
   const chipVehicle = document.getElementById('chip-vehicle');
+  let hoverConflict = null;
   
-  function startDragging(type, clientX, clientY) {
+  function startDragging(type, clientX, clientY, reassigning = null) {
     ptsaState.isDraggingPegman = true;
+    ptsaState.reassigningEntity = reassigning;
     ptsaState.draggedType = type;
     ptsaState.hoveredTrackId = null;
     ptsaState.draggedZonesSet.clear();
@@ -347,6 +353,52 @@ function initPegmanDragDropPTSA() {
       if (e.button === 0) { e.preventDefault(); startDragging('vehicle', e.clientX, e.clientY); }
     });
   }
+
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-ptsa-move], #quickcard-btn-move');
+    if (!button) return;
+    const item = button.id === 'quickcard-btn-move' ? ptsaState.selectedTokenForQuickEdit : {
+      id: button.dataset.ptsaMove,
+      type: button.dataset.workType,
+      fromVP: button.dataset.fromVp === 'true'
+    };
+    if (!item) return;
+    const dock = document.getElementById('bottom-dock');
+    if (!dock.hidden) document.getElementById('btn-close-dock').click();
+    document.getElementById('token-quickcard').style.display = 'none';
+    ptsaState.isPanning = false;
+    startDragging(item.type, event.clientX, event.clientY, { id: item.id, fromVP: item.fromVP });
+    showToast(item.fromVP
+      ? 'Selecciona D1 o D2 en el plano. Esc para cancelar.'
+      : 'Selecciona el destino en el plano. Esc para cancelar.', 'info');
+  });
+
+  const map = document.getElementById('ptsa-track-svg');
+  window.addEventListener('storage', () => { hoverConflict = null; });
+  map.addEventListener('click', event => {
+    if (!ptsaState.reassigningEntity) return;
+    event.preventDefault();
+    event.stopPropagation();
+    finalizeDropPTSA(event.clientX, event.clientY);
+  }, true);
+
+  window.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && ptsaState.reassigningEntity) {
+      clearDragPTSA();
+      showToast('Reubicación cancelada.', 'info');
+    }
+  });
+
+  function checkDestination(zone) {
+    const moving = ptsaState.reassigningEntity;
+    if (moving?.fromVP) {
+      if (!zone.isBranch) return { conflict: true, reason: 'El trabajo de VP se puede reubicar entre D1 y D2.' };
+      return conflictoEnViaPrincipal(
+        ['Z-RAMAL-' + zone.id], zone.id, ptsaState.draggedType, moving.id,
+        BranchWork.activeOccupancy(BranchWork.readMap('VP'), moving.id));
+    }
+    return checkPTSAConflict(zone.id, ptsaState.draggedType, moving?.id);
+  }
   
   window.addEventListener('mousemove', (e) => {
     if (!ptsaState.isDraggingPegman) return;
@@ -358,25 +410,28 @@ function initPegmanDragDropPTSA() {
     
     ghostViaBadge.className = 'ghost-via-badge via-v2';
     if (hitTrack) {
+      if (ptsaState.hoveredTrackId !== hitTrack.id || !hoverConflict) {
+        hoverConflict = checkDestination(hitTrack);
+      }
       ptsaState.hoveredTrackId = hitTrack.id;
       ghostViaBadge.textContent = hitTrack.label;
       
-      const conflict = checkPTSAConflict(hitTrack.id, ptsaState.draggedType, ptsaState.reassigningEntity ? ptsaState.reassigningEntity.id : null);
-      if (conflict.conflict) {
+      if (hoverConflict.conflict) {
         if (!ptsaState.isCurrentHoverForbidden) playSound('forbidden');
         ptsaState.isCurrentHoverForbidden = true;
-        ptsaState.forbiddenReason = conflict.reason;
+        ptsaState.forbiddenReason = hoverConflict.reason;
         
         prohibitionHud.style.display = 'flex';
         prohibitionHud.style.left = `${e.clientX}px`;
         prohibitionHud.style.top = `${e.clientY - 50}px`;
-        prohibitionText.textContent = conflict.reason;
+        prohibitionText.textContent = hoverConflict.reason;
         ghostViaBadge.className = 'ghost-via-badge via-forbidden';
       } else {
         clearForbiddenPTSA();
       }
       renderDragSpanPTSA(hitTrack);
     } else {
+      ptsaState.hoveredTrackId = null;
       clearForbiddenPTSA();
       clearDragSpanPTSA();
       ghostViaBadge.textContent = 'ZONA DE TRABAJO PTSA';
@@ -388,35 +443,36 @@ function initPegmanDragDropPTSA() {
     ptsaState.forbiddenReason = '';
     prohibitionHud.style.display = 'none';
   }
+
+  function clearDragPTSA() {
+    ghost.style.display = 'none';
+    ptsaState.isDraggingPegman = false;
+    ptsaState.reassigningEntity = null;
+    clearForbiddenPTSA();
+    clearDragSpanPTSA();
+  }
   
   window.addEventListener('mouseup', (e) => {
-    if (!ptsaState.isDraggingPegman) return;
+    if (!ptsaState.isDraggingPegman || ptsaState.reassigningEntity) return;
     finalizeDropPTSA(e.clientX, e.clientY);
   });
   
   function finalizeDropPTSA(clientX, clientY) {
-    ghost.style.display = 'none';
     if (!ptsaState.isDraggingPegman) return;
     
     const svgPoint = getSvgPointPTSA(clientX, clientY);
     const hitTrack = findWorkZonePTSA(svgPoint);
     
     if (!hitTrack) {
-      clearForbiddenPTSA();
-      clearDragSpanPTSA();
-      ptsaState.isDraggingPegman = false;
-      ptsaState.reassigningEntity = null;
+      if (!ptsaState.reassigningEntity) clearDragPTSA();
       return;
     }
     
-    const conflict = checkPTSAConflict(hitTrack.id, ptsaState.draggedType, ptsaState.reassigningEntity ? ptsaState.reassigningEntity.id : null);
+    const conflict = checkDestination(hitTrack);
     if (conflict.conflict) {
       playSound('hazard');
       showToast(`🚫 BLOQUEADO: ${conflict.reason}`, 'danger');
-      clearForbiddenPTSA();
-      clearDragSpanPTSA();
-      ptsaState.isDraggingPegman = false;
-      ptsaState.reassigningEntity = null;
+      if (!ptsaState.reassigningEntity) clearDragPTSA();
       return;
     }
     
@@ -428,11 +484,22 @@ function initPegmanDragDropPTSA() {
     const destination = positionInZonePTSA(hitTrack, svgPoint);
     
     if (ptsaState.reassigningEntity) {
-      const existing = ptsaState.reassigningEntity;
+      const { id, fromVP } = ptsaState.reassigningEntity;
+      if (fromVP) {
+        if (actuarRamalVP(id, 'mover', { via: hitTrack.id })) clearDragPTSA();
+        return;
+      }
+      const existing = [...ptsaState.crews, ...ptsaState.vehicles].find(item => item.id === id);
+      clearDragPTSA();
+      if (!existing) {
+        showToast('El trabajo ya no está disponible para moverlo.', 'warning');
+        return;
+      }
       existing.via = hitTrack.id;
       existing.zones = [hitTrack.id];
       existing.zoneLabel = hitTrack.name;
       Object.assign(existing, destination);
+      manualPatrolCursorsPTSA.delete(existing);
       
       ptsaState.historyLog.push({
         timestamp: new Date().toISOString(),
@@ -441,8 +508,6 @@ function initPegmanDragDropPTSA() {
       });
       showToast(`✔ ${existing.responsible || existing.vehicleType} reubicado en ${hitTrack.name}.`, 'success');
       
-      ptsaState.reassigningEntity = null;
-      ptsaState.isDraggingPegman = false;
       persistStatePTSA();
       renderAllPTSA();
       return;
@@ -495,7 +560,7 @@ function initPegmanDragDropPTSA() {
       showToast(`🚜 ${newVeh.vehicleType} en maniobra sobre ${hitTrack.label}.`, 'success');
     }
     
-    ptsaState.isDraggingPegman = false;
+    clearDragPTSA();
     persistStatePTSA();
     renderAllPTSA();
   }
@@ -877,10 +942,14 @@ function initQuickEditCardPTSA() {
   const btnSafe = document.getElementById('quickcard-btn-safezone');
   const btnStop = document.getElementById('quickcard-btn-vaf-stop');
   btnSafe.addEventListener('click', () => {
-    if (cambiarEstadoTrabajoPTSA(ptsaState.selectedTokenForQuickEdit)) card.style.display = 'none';
+    const item = ptsaState.selectedTokenForQuickEdit;
+    const changed = item?.fromVP ? actuarRamalVP(item.id, 'estado') : cambiarEstadoTrabajoPTSA(item);
+    if (changed) card.style.display = 'none';
   });
   btnStop.addEventListener('click', () => {
-    if (cambiarEstadoTrabajoPTSA(ptsaState.selectedTokenForQuickEdit)) card.style.display = 'none';
+    const item = ptsaState.selectedTokenForQuickEdit;
+    const changed = item?.fromVP ? actuarRamalVP(item.id, 'estado') : cambiarEstadoTrabajoPTSA(item);
+    if (changed) card.style.display = 'none';
   });
   const btnFinish = document.getElementById('quickcard-btn-finish');
   const btnDel = document.getElementById('quickcard-btn-del');
@@ -897,6 +966,19 @@ function initQuickEditCardPTSA() {
       const countInput = document.getElementById('quickcard-count');
       const notesInput = document.getElementById('quickcard-notes');
       
+      if (tok.fromVP) {
+        if (actuarRamalVP(tok.id, 'editar', {
+          name: respInput.value.trim(),
+          company: compSelect.value.trim(),
+          radio: radioInput.value.trim(),
+          notes: notesInput.value.trim(),
+          count: parseInt(countInput.value, 10),
+          protectedWorkZone: document.getElementById('quickcard-protected-zone').value.trim(),
+          via: viaSelect.value
+        })) card.style.display = 'none';
+        return;
+      }
+
       const newVia = viaSelect.value || tok.via;
       const conflict = newVia !== tok.via && checkPTSAConflict(newVia, tok.type, tok.id);
       if (conflict?.conflict) {
@@ -929,7 +1011,9 @@ function initQuickEditCardPTSA() {
   if (btnFinish) {
     btnFinish.addEventListener('click', () => {
       if (!ptsaState.selectedTokenForQuickEdit) return;
-      concludeJobPTSA(ptsaState.selectedTokenForQuickEdit.id);
+      const item = ptsaState.selectedTokenForQuickEdit;
+      if (item.fromVP) actuarRamalVP(item.id, 'concluir');
+      else concludeJobPTSA(item.id);
       card.style.display = 'none';
     });
   }
@@ -937,7 +1021,9 @@ function initQuickEditCardPTSA() {
   if (btnDel) {
     btnDel.addEventListener('click', () => {
       if (!ptsaState.selectedTokenForQuickEdit) return;
-      removeEntityPTSA(ptsaState.selectedTokenForQuickEdit.id);
+      const item = ptsaState.selectedTokenForQuickEdit;
+      if (item.fromVP) actuarRamalVP(item.id, 'despejar');
+      else removeEntityPTSA(item.id);
       card.style.display = 'none';
     });
   }
@@ -945,7 +1031,7 @@ function initQuickEditCardPTSA() {
 
 function openQuickEditPTSA(item, clientX, clientY) {
   ptsaState.selectedTokenForQuickEdit = item;
-  selectYardFocusPTSA({ id: item.id });
+  if (!item.fromVP) selectYardFocusPTSA({ id: item.id });
   const card = document.getElementById('token-quickcard');
   const title = document.getElementById('quickcard-title');
   const respInput = document.getElementById('quickcard-resp');
@@ -962,12 +1048,15 @@ function openQuickEditPTSA(item, clientX, clientY) {
   seguro.textContent = item.inSafeZone ? 'Volver a vía' : 'Zona segura';
   detener.textContent = item.vehicleStopped ? 'Reanudar VAF' : 'Detener VAF';
   
-  title.innerHTML = `<span>${item.type === 'crew' ? '👷' : '🚜'}</span> Editar Trabajo en PTSA <span style="cursor:pointer;" id="quickcard-close">✕</span>`;
-  respInput.value = item.responsible || item.vehicleType;
+  title.innerHTML = `<span>${item.type === 'crew' ? '👷' : '🚜'}</span> Editar trabajo ${item.fromVP ? 'de VP' : 'en PTSA'} <span style="cursor:pointer;" id="quickcard-close">✕</span>`;
+  respInput.value = (item.type === 'vehicle' && item.fromVP ? item.driver : item.responsible) || item.vehicleType;
   compSelect.value = item.company || 'Taller Material Rodante';
   radioInput.value = item.radio || 'Ch-01 / Maniobras';
   notesInput.value = item.notes || '';
   document.getElementById('quickcard-protected-zone').value = item.protectedWorkZone || '';
+  for (const option of viaSelect.options) {
+    option.disabled = !!item.fromVP && !['D1', 'D2'].includes(option.value);
+  }
   viaSelect.value = item.via;
   
   if (item.type === 'crew') {
@@ -1059,12 +1148,112 @@ function escapeYardText(value) {
   return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+function ramalesVPEnBitacora() {
+  const vp = BranchWork.readMap('VP');
+  const remotos = { crews: [], vehicles: [], completedJobs: [] };
+  for (const item of BranchWork.branchJobs(vp)) {
+    const lista = item.type === 'crew' ? 'crews' : 'vehicles';
+    remotos[lista].push({ ...item, via: item.branch, fromVP: true });
+  }
+  for (const item of vp.completedJobs || []) {
+    const branch = BranchWork.branchOf(item);
+    if (branch) remotos.completedJobs.push({ ...item, via: branch, fromVP: true });
+  }
+  return remotos;
+}
+
+function actuarRamalVP(id, accion, cambios) {
+  const vp = BranchWork.readMap('VP');
+  const item = [...(vp.crews || []), ...(vp.vehicles || [])].find(job => job.id === id);
+  const branch = item && BranchWork.branchOf(item);
+  if (!branch) {
+    showToast('El trabajo ya no está asignado a D1 o D2.', 'warning');
+    return false;
+  }
+  const crew = item.type === 'crew';
+  const ahora = new Date();
+  const hora = ahora.toLocaleTimeString('es-PE', { hour12: false, hour: '2-digit', minute: '2-digit' });
+  const validar = (trabajo, ocupacion, inicioDetenido) =>
+    conflictoEnViaPrincipal(trabajo.zones, trabajo.via, trabajo.type, trabajo.id, ocupacion, inicioDetenido);
+  const ocupacion = BranchWork.activeOccupancy(vp, id);
+  const avisarConflicto = resultado => {
+    if (resultado.conflict) showToast(resultado.reason, 'danger');
+    return resultado.conflict;
+  };
+  let evento;
+
+  if (accion === 'iniciar') {
+    if (!item.pendingStart) return false;
+    const plan = BranchWork.planStart([item], ocupacion, validar);
+    if (avisarConflicto(plan) || !BranchWork.confirmStopped(plan)) return false;
+    item.pendingStart = false;
+    item.timeIn = hora;
+    if (plan.stopped.has(id)) item.vehicleStopped = true;
+    evento = 'INICIO_ACTIVIDAD';
+  } else if (accion === 'estado') {
+    if (!crew && item.pendingStart) return false;
+    const estado = crew ? 'inSafeZone' : 'vehicleStopped';
+    if (item[estado] && !item.pendingStart && avisarConflicto(validar(item, ocupacion))) return false;
+    item[estado] = !item[estado];
+    if (crew) item.isWorking = false;
+    evento = crew ? (item[estado] ? 'REPLIEGUE_ZONA_SEGURA' : 'RETORNO_A_VIA') :
+      (item[estado] ? 'VAF_DETENIDA' : 'VAF_EN_MANIOBRA');
+  } else if (accion === 'editar' || accion === 'mover') {
+    if (cambios.via !== branch && ['D1', 'D2'].includes(cambios.via)) {
+      const zone = ZONAS_VIA.find(z => z.ramalId === cambios.via);
+      const destino = { ...item, via: cambios.via, zones: [zone.id] };
+      if (!item.pendingStart && !item.inSafeZone && avisarConflicto(validar(destino, ocupacion))) return false;
+      Object.assign(item, destino, { zoneLabel: zone.name, xMin: zone.xStart, xMax: zone.xEnd, x: (zone.xStart + zone.xEnd) / 2 });
+    }
+    if (accion === 'editar') {
+      const campo = crew ? 'responsible' : 'driver';
+      item[campo] = cambios.name || item[campo];
+      for (const key of ['company', 'radio', 'notes', 'protectedWorkZone']) item[key] = cambios[key];
+      if (crew && Number.isInteger(cambios.count) && cambios.count > 0) item.count = cambios.count;
+    }
+    evento = accion === 'mover' ? 'REUBICACION_VP' : 'EDICION_TRABAJO';
+  } else if (accion === 'concluir' || accion === 'despejar') {
+    if (accion === 'despejar' && !window.confirm(`¿Despejar este trabajo de ${branch}?`)) return false;
+    const lista = crew ? 'crews' : 'vehicles';
+    vp[lista] = vp[lista].filter(job => job.id !== id);
+    if (accion === 'concluir') {
+      Object.assign(item, { timeOut: hora, status: 'CONCLUIDO', completedTimestamp: ahora.toISOString() });
+      (vp.completedJobs ||= []).unshift(item);
+    }
+    evento = accion === 'concluir' ? 'TRABAJO_CONCLUIDO' : 'TRABAJO_DESPEJADO';
+  } else {
+    return false;
+  }
+  (vp.historyLog ||= []).push({
+    timestamp: ahora.toISOString(),
+    action: evento,
+    detail: `${item.responsible || item.vehicleType} · ${item.zoneLabel} (${item.via}) · desde PTSA`
+  });
+  try {
+    BranchWork.saveMap('VP', vp);
+  } catch {
+    showToast('No se pudo guardar el trabajo en Vía Principal.', 'danger');
+    return false;
+  }
+  BranchWork.refresh();
+  renderTablePTSA();
+  updateCountersPTSA();
+  showToast(`Trabajo actualizado en ${item.via}.`, 'success');
+  return true;
+}
+
 function renderTablePTSA() {
   const tbody = document.getElementById('work-table-body');
   if (!tbody) return;
   tbody.innerHTML = '';
   
-  let rows = filasBitacoraPorEstado(ptsaState);
+  const remotos = ramalesVPEnBitacora();
+  let rows = filasBitacoraPorEstado({
+    ...ptsaState,
+    crews: [...ptsaState.crews, ...remotos.crews],
+    vehicles: [...ptsaState.vehicles, ...remotos.vehicles],
+    completedJobs: [...ptsaState.completedJobs, ...remotos.completedJobs]
+  });
 
   if (ptsaState.searchQuery) {
     const q = ptsaState.searchQuery;
@@ -1093,7 +1282,7 @@ function renderTablePTSA() {
       <td class="dock-observation">${escapeYardText(item.notes || '—')}</td>
       <td><span class="tag-badge ${item.isCompleted ? 'tag-completed' : (isCrew ? 'tag-crew' : 'tag-vehicle')}">${item.isCompleted ? '✔ Concluido' : (isCrew ? '👷 Cuadrilla' : '🚜 Vehículo')}</span></td>
       <td>${escapeYardText(item.company)}</td>
-      <td><span class="tag-badge tag-via-1" style="background:#0284c7; color:#fff;">${zone?.label || item.via}</span></td>
+      <td><span class="tag-badge tag-via-1" style="background:#0284c7; color:#fff;">${escapeYardText(zone?.label || item.via)}</span>${item.fromVP ? ' <small>VP</small>' : ''}</td>
       <td><strong>${escapeYardText(item.zoneLabel)}</strong></td>
       <td><strong style="color:#38bdf8;">${escapeYardText(item.radio)}</strong></td>
       <td>${isCrew ? `${item.count} pers.` : (item.leader || '—')}</td>
@@ -1101,7 +1290,7 @@ function renderTablePTSA() {
       <td>${item.timeIn || '—'}</td>
       <td>${item.timeOut || 'Pendiente'}</td>
       <td>
-        ${!item.isCompleted ? `
+        ${item.fromVP && !item.isCompleted ? '' : !item.isCompleted ? `
           ${item.pendingStart ? `<button class="btn-table-action btn-start-work" onclick="iniciarActividadPTSA('${item.id}')">Iniciar actividad</button>` : ''}
           ${zone ? `<button class="btn-table-action" onclick="focusPTSA('${item.via}')">Ver</button>`
             : '<span>Tramo anterior · fuera del plano</span>'}
@@ -1113,6 +1302,40 @@ function renderTablePTSA() {
     `;
     const acciones = tr.lastElementChild;
     acciones.classList.add('dock-row-actions');
+    if (item.fromVP && !item.isCompleted) {
+      const botones = [
+        ...(item.pendingStart ? [['Iniciar actividad', 'iniciar', 'btn-start-work']] : []),
+        ['Ver', 'ver'],
+        ['Editar', 'editar'],
+        ...(isCrew || !item.pendingStart ? [[isCrew
+          ? (item.inSafeZone ? 'Volver a vía' : 'Zona segura')
+          : (item.vehicleStopped ? 'Reanudar VAF' : 'Detener VAF'), 'estado', isCrew ? 'btn-safe-zone' : '']] : []),
+        ['Concluir', 'concluir', 'btn-finish-action'],
+        ['Despejar', 'despejar', 'danger']
+      ];
+      for (const [label, accion, clase = ''] of botones) {
+        const boton = document.createElement('button');
+        boton.type = 'button';
+        boton.className = `btn-table-action ${clase}`;
+        boton.textContent = label;
+        boton.addEventListener('click', () => {
+          if (accion === 'ver') focusPTSA(item.via);
+          else if (accion === 'editar') openQuickEditPTSA(item);
+          else actuarRamalVP(item.id, accion);
+        });
+        acciones.appendChild(boton);
+      }
+    }
+    if (!item.isCompleted) {
+      const move = document.createElement('button');
+      move.type = 'button';
+      move.className = 'btn-table-action btn-move-action';
+      move.textContent = '📍 Mover';
+      move.dataset.ptsaMove = item.id;
+      move.dataset.workType = item.type;
+      move.dataset.fromVp = String(!!item.fromVP);
+      acciones.insertBefore(move, acciones.querySelector('.btn-finish-action'));
+    }
     tr.cells[2].after(acciones);
     const inicio = tr.cells[tr.cells.length - 2];
     const estado = inicio.previousElementSibling;
@@ -1151,14 +1374,19 @@ window.cambiarEstadoTrabajoPorIdPTSA = function(id) {
 window.iniciarActividadPTSA = function(id) {
   const item = [...ptsaState.crews, ...ptsaState.vehicles].find(trabajo => trabajo.id === id);
   if (!item?.pendingStart) return;
-  if (!item.inSafeZone) {
-    const resultado = checkPTSAConflict(item.via, item.type, item.id);
-    if (resultado.conflict) {
-      showToast(resultado.reason, 'danger');
-      return;
-    }
+  const plan = BranchWork.planStart([item], BranchWork.activeOccupancy(ptsaState),
+    (trabajo, ocupacion, inicioDetenido) => {
+      const remote = ['D1', 'D2'].includes(trabajo.via)
+        ? BranchWork.conflict(trabajo.via, trabajo.type, 'PTSA', inicioDetenido) : null;
+      return remote || BranchWork.yardConflict(trabajo.via, trabajo.type, ocupacion, inicioDetenido);
+    });
+  if (plan.conflict) {
+    showToast(plan.reason, 'danger');
+    return;
   }
+  if (!BranchWork.confirmStopped(plan)) return;
   item.pendingStart = false;
+  if (plan.stopped.has(id)) item.vehicleStopped = true;
   item.timeIn = new Date().toLocaleTimeString('es-PE', { hour12: false, hour: '2-digit', minute: '2-digit' });
   persistStatePTSA();
   renderAllPTSA();
@@ -1177,7 +1405,8 @@ window.focusPTSA = function(viaId) {
 function updateCountersPTSA() {
   const cCount = ptsaState.crews.length;
   const vCount = ptsaState.vehicles.length;
-  const compCount = ptsaState.completedJobs.length;
+  const remotos = ramalesVPEnBitacora();
+  const compCount = ptsaState.completedJobs.length + remotos.completedJobs.length;
   
   const occupied = new Set();
   ptsaState.crews.filter(c => !c.pendingStart && !c.inSafeZone).forEach(c => occupied.add(c.via));
@@ -1187,8 +1416,9 @@ function updateCountersPTSA() {
   document.getElementById('counter-vehicles').textContent = vCount;
   document.getElementById('counter-zones').textContent = occupied.size;
   
-  const importadas = [...ptsaState.crews, ...ptsaState.vehicles].filter(item => item.pendingStart).length;
-  document.getElementById('badge-tab-active').textContent = cCount + vCount - importadas;
+  const bitacora = [...ptsaState.crews, ...ptsaState.vehicles, ...remotos.crews, ...remotos.vehicles];
+  const importadas = bitacora.filter(item => item.pendingStart).length;
+  document.getElementById('badge-tab-active').textContent = bitacora.length - importadas;
   document.getElementById('badge-tab-imported').textContent = importadas;
   document.getElementById('badge-tab-completed').textContent = compCount;
 }
@@ -1441,6 +1671,7 @@ function persistStatePTSA() {
       crews: ptsaState.crews,
       vehicles: ptsaState.vehicles,
       completedJobs: ptsaState.completedJobs,
+      historyLog: ptsaState.historyLog,
       catenary: ptsaState.catenary,
       audioEnabled: ptsaState.audioEnabled
     };
@@ -1458,6 +1689,7 @@ function loadPersistedStatePTSA() {
       if (Array.isArray(data.crews)) ptsaState.crews = data.crews;
       if (Array.isArray(data.vehicles)) ptsaState.vehicles = data.vehicles;
       if (Array.isArray(data.completedJobs)) ptsaState.completedJobs = data.completedJobs;
+      if (Array.isArray(data.historyLog)) ptsaState.historyLog = data.historyLog;
       if (data.catenary) ptsaState.catenary = restoreCatenaryPTSA(data.catenary);
       const trabajos = [...ptsaState.crews, ...ptsaState.vehicles];
       const tienePosicion = item => Number.isFinite(item.x) && Number.isFinite(item.y);

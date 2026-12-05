@@ -99,6 +99,10 @@
         <span>📝</span> Parte Diario PTSA
       </button>
 
+      <button class="action-btn btn-import-spco" id="btn-open-spco-import" title="Copiar trabajos del Excel del SPCO, verificarlos en una tabla e importarlos a su mapa">
+        <span>📥</span> Importar SPCO
+      </button>
+
       <a href="index.html" class="action-btn" title="Abrir Vía Principal de Línea 2">
         <span>🚇</span> Vía Principal (VP)
       </a>
@@ -433,6 +437,7 @@
 
       <div class="quickcard-actions">
         <button class="btn-table-action btn-save-action" id="quickcard-btn-save">Guardar</button>
+        <button type="button" class="btn-table-action btn-move-action" id="quickcard-btn-move">📍 Mover</button>
         <button class="btn-table-action btn-safe-zone" id="quickcard-btn-safezone" type="button">🛡️ Zona Segura</button>
         <button type="button" class="btn-table-action" id="quickcard-btn-vaf-stop" hidden>Detener VAF</button>
         <button class="btn-table-action btn-finish-action" id="quickcard-btn-finish">✔ Concluir</button>
@@ -572,10 +577,12 @@
   <div id="toast-container"></div>
 
   <!-- Script Principal del Simulador PTSA -->
-  <script src="js/shared/branch-work.js?v=20261204_zona_manual"></script>
+  <script src="js/shared/branch-work.js?v=20261205_importacion_coordinada"></script>
+  <script src="js/shared/vp-occupancy.js?v=20261205_importacion_coordinada"></script>
   <script src="js/shared/crew-actions.js?v=20261203_spritecast"></script>
-  <script src="js/vp/sprites-catalog.js?v=20261203_rendimiento"></script>
+  <script src="js/vp/sprites-catalog.js?v=20261205_carga_atlas"></script>
   <script src="js/ptsa/yard-visuals.js?v=20261204_zona_manual"></script>
-  <script src="js/ptsa/ptsa.js?v=20261204_bitacora_permiso"></script>
+  <script src="js/ptsa/ptsa.js?v=20261205_mover_ptsa"></script>
+  <script src="js/vp/importador-spco.js?v=20261205_importacion_coordinada"></script>
 </body>
 </html>

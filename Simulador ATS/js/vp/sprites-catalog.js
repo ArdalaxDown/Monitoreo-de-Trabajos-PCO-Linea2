@@ -842,8 +842,7 @@ function renderVehicleVisualModel(veh, modelIndex) {
 
 // ==============================================================================
 // PILOTO BLENDER → SPRITES 2D (M0/V0) + perfiles visuales de trabajo VP.
-// Cada disciplina escoge un modelo/equipo. M0/V0 usan atlas Blender; M1–M9
-// conservan sus modelos SVG especializados.
+// Cada disciplina escoge un modelo/equipo. El SVG se usa mientras carga el atlas.
 // ==============================================================================
 window.SPRITE_PILOT = {
   schema: 'ats-vp-sprite-pilot/v1',
@@ -851,12 +850,14 @@ window.SPRITE_PILOT = {
   manifest: null,
   atlases: {},
   basePath: 'assets/sprites/vp/pilot/',
+  manifestVersion: '20261205_carga_atlas',
   prefReduced: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 };
 
 function cargarManifiestoSprite(basePath) {
+  const version = window.SPRITE_PILOT.manifestVersion;
   if (window.location.protocol !== 'file:') {
-    return fetch(basePath + 'manifest.json?v=20261203_spritecast').then(response => {
+    return fetch(basePath + 'manifest.json?v=' + version).then(response => {
       if (!response.ok) throw new Error('Manifest ' + response.status);
       return response.json();
     });
@@ -865,7 +866,7 @@ function cargarManifiestoSprite(basePath) {
   // Un script clásico local puede cargar los metadatos sin hacer fetch desde file://.
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = basePath + 'manifest.js?v=20261203_spritecast';
+    script.src = basePath + 'manifest.js?v=' + version;
     script.onload = () => resolve(window.ATS_LOCAL_SPRITE_MANIFEST);
     script.onerror = () => reject(new Error('Manifest local'));
     document.head.appendChild(script);
@@ -903,51 +904,41 @@ function initSpritePilot() {
         }
       }
       pilot.manifest = { ...manifest, assets };
-      const baseKeys = ['crew_m0', 'vehicle_v0'].filter(key => assets[key]);
-      if (baseKeys.length === 0) { pilot.enabled = false; return; }
-      pilot.basePending = baseKeys.length;
-      baseKeys.forEach(key => requestSpritePilotAtlas(key, true));
+      requestSpritePilotAtlas('crew_m0');
+      requestSpritePilotAtlas('vehicle_v0');
+      programarRedibujadoSprites();
     })
     .catch(() => { pilot.enabled = false; });
 }
 
-function requestSpritePilotAtlas(atlasKey, isBase = false) {
+function requestSpritePilotAtlas(atlasKey) {
   const pilot = window.SPRITE_PILOT;
   const asset = pilot && pilot.manifest && pilot.manifest.assets[atlasKey];
   if (!asset) return false;
   const existing = pilot.atlases[atlasKey];
   if (existing) return !!existing.loaded;
 
-  const record = { img: null, loaded: false, loading: true, asset, isBase, baseCounted: false };
+  const record = { img: null, loaded: false, loading: true, asset };
   pilot.atlases[atlasKey] = record;
   const img = new Image();
   record.img = img;
-  const finishBaseRequest = () => {
-    if (!record.isBase || record.baseCounted) return;
-    record.baseCounted = true;
-    pilot.basePending = Math.max(0, (pilot.basePending || 0) - 1);
-  };
   img.onload = () => {
     record.loaded = true;
     record.loading = false;
-    finishBaseRequest();
-    finalizeSpritePilot();
+    pilot.enabled = true;
+    programarRedibujadoSprites();
   };
   img.onerror = () => {
     record.error = true;
     record.loading = false;
-    finishBaseRequest();
-    finalizeSpritePilot();
   };
   img.src = pilot.basePath + asset.file;
   return false;
 }
 
 let spriteRefreshScheduled = false;
-function finalizeSpritePilot() {
-  const pilot = window.SPRITE_PILOT;
-  pilot.enabled = pilot.basePending === 0 && Object.values(pilot.atlases).some(atlas => atlas.loaded);
-  if (!pilot.enabled || spriteRefreshScheduled) return;
+function programarRedibujadoSprites() {
+  if (spriteRefreshScheduled) return;
 
   spriteRefreshScheduled = true;
   requestAnimationFrame(() => {
@@ -970,7 +961,7 @@ function usaArteActualizadoSprite() {
 }
 
 function crewSpriteAtlasKey(crew) {
-  if (!crew || !window.SPRITE_PILOT || !window.SPRITE_PILOT.enabled) return null;
+  if (!crew || !window.SPRITE_PILOT.manifest) return null;
   const role = getCrewModel(crew).index;
   const equipmentKey = `crew_equipment${role}`;
   if (spritePilotAtlasLoaded(equipmentKey)) return equipmentKey;
@@ -982,7 +973,7 @@ function crewSpriteAtlasKey(crew) {
 }
 
 function vehicleSpriteAtlasKey(veh) {
-  if (!veh || !window.SPRITE_PILOT || !window.SPRITE_PILOT.enabled) return null;
+  if (!veh || !window.SPRITE_PILOT.manifest) return null;
   const variantKey = `vehicle_v${indiceVarianteSprite(veh.spriteVariantIndex) ?? getVehicleModel(veh).index}`;
   if (spritePilotAtlasLoaded(variantKey)) return variantKey;
   if (window.SPRITE_PILOT.manifest.assets[variantKey]) requestSpritePilotAtlas(variantKey);

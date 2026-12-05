@@ -1,4 +1,4 @@
-// Cada tablero conserva sus fichas. El otro muestra una proyección de solo lectura.
+// Cada tablero conserva sus fichas. Los ramales se consultan desde ambos mapas.
 const BranchWork = (() => {
   const branches = ['D1', 'D2'];
   const keys = { VP: 'ATS_REPLICA_VP_V7_ULTIMATE', PTSA: 'ATS_PTSA_STATE_V1' };
@@ -10,21 +10,57 @@ const BranchWork = (() => {
 
   const yardStorageKey = keys.PTSA;
 
-  function readYard() {
+  function readMap(map) {
     try {
-      return JSON.parse(localStorage.getItem(yardStorageKey) || '{}') || {};
+      return JSON.parse(localStorage.getItem(keys[map]) || '{}') || {};
     } catch {
       return {};
     }
   }
 
-  function saveYardImports(imports) {
-    if (!imports.crews.length && !imports.vehicles.length) return;
-    const yard = JSON.parse(localStorage.getItem(yardStorageKey) || '{}') || {};
-    for (const list of ['crews', 'vehicles']) {
-      yard[list] = [...(yard[list] || []), ...imports[list]];
+  function saveMap(map, data) {
+    localStorage.setItem(keys[map], JSON.stringify(data));
+  }
+
+  function saveImports(importsByMap) {
+    const changes = [];
+    for (const [map, imports] of Object.entries(importsByMap)) {
+      if (!imports.crews.length && !imports.vehicles.length) continue;
+      const original = localStorage.getItem(keys[map]);
+      const state = JSON.parse(original || '{}') || {};
+      const lists = map === 'VP' ? ['crews', 'vehicles', 'historyLog'] : ['crews', 'vehicles'];
+      for (const list of lists) state[list] = [...(state[list] || []), ...imports[list]];
+      changes.push({ map, original, state });
     }
-    localStorage.setItem(yardStorageKey, JSON.stringify(yard));
+    const saved = [];
+    try {
+      for (const change of changes) {
+        saveMap(change.map, change.state);
+        saved.push(change);
+      }
+    } catch (error) {
+      for (const { map, original } of saved.reverse()) {
+        if (original === null) localStorage.removeItem(keys[map]);
+        else localStorage.setItem(keys[map], original);
+      }
+      throw error;
+    }
+  }
+
+  function branchOf(item) {
+    return branches.includes(item.via) ? item.via : branches.find(branch => item.zones?.includes('Z-RAMAL-' + branch));
+  }
+
+  function branchJobs(state) {
+    const jobs = [];
+    for (const list of ['crews', 'vehicles']) {
+      const type = list === 'crews' ? 'crew' : 'vehicle';
+      for (const item of Array.isArray(state[list]) ? state[list] : []) {
+        const branch = branchOf(item);
+        if (branch) jobs.push({ ...item, type, branch });
+      }
+    }
+    return jobs;
   }
 
   function read() {
@@ -33,16 +69,7 @@ const BranchWork = (() => {
       if (snapshot === lastSnapshot) return;
       const data = JSON.parse(snapshot || '{}') || {};
       lastSnapshot = snapshot;
-      records = [];
-      for (const [list, type] of [['crews', 'crew'], ['vehicles', 'vehicle']]) {
-        for (const item of Array.isArray(data[list]) ? data[list] : []) {
-          for (const branch of branches) {
-            if (item.via === branch || item.zones?.includes('Z-RAMAL-' + branch)) {
-              records.push({ ...item, type, branch });
-            }
-          }
-        }
-      }
+      records = branchJobs(data);
     } catch (error) {
       console.warn('No se pudo leer la ocupación de los ramales de ' + origin, error);
     }
@@ -120,9 +147,15 @@ const BranchWork = (() => {
     origin = map === 'VP' ? 'PTSA' : 'VP';
     refresh();
     window.addEventListener('storage', event => {
-      if (event.key === keys[origin] || event.key === null) refresh();
+      if (event.key === keys[origin] || event.key === null) {
+        refresh();
+        window.dispatchEvent(new Event('ats-branch-work-changed'));
+      }
     });
-    window.addEventListener('pageshow', refresh);
+    window.addEventListener('pageshow', event => {
+      refresh();
+      if (event.persisted) window.dispatchEvent(new Event('ats-branch-work-changed'));
+    });
     window.addEventListener('ats-sprites-ready', draw);
   }
 
@@ -131,26 +164,69 @@ const BranchWork = (() => {
     return incomingType === 'vehicle' || !item.vehicleStopped;
   }
 
-  function yardConflict(trackId, type, occupancy) {
+  function responsibleKey(name) {
+    return normalizarIdentidadVisual(name).replace(/[\s/]+$/, '');
+  }
+
+  function crewBlocksVehicle(crew, stoppedVehicle) {
+    if (crew.inSafeZone) return false;
+    if (!stoppedVehicle) return true;
+    const name = responsibleKey(stoppedVehicle.driver || stoppedVehicle.responsible);
+    return !name || name !== responsibleKey(crew.responsible);
+  }
+
+  function activeOccupancy(state, ignoreId) {
+    const active = item => !item.pendingStart && item.id !== ignoreId;
+    return {
+      crews: (state.crews || []).filter(active),
+      vehicles: (state.vehicles || []).filter(active)
+    };
+  }
+
+  function planStart(items, occupancy, validate) {
+    const stopped = new Set();
+    for (const item of items) {
+      const result = item.inSafeZone ? null : validate(item, occupancy);
+      if (result?.conflict) {
+        if (item.type !== 'vehicle' || validate(item, occupancy, item).conflict) return result;
+        stopped.add(item.id);
+      }
+      const list = item.type === 'crew' ? 'crews' : 'vehicles';
+      occupancy[list].push(stopped.has(item.id) ? { ...item, vehicleStopped: true } : item);
+    }
+    return { conflict: false, stopped };
+  }
+
+  function confirmStopped(plan) {
+    return !plan.stopped.size || window.confirm(
+      'Hay personal a pie del mismo responsable. Confirma que la VAF está detenida para registrar el inicio en ese estado.'
+    );
+  }
+
+  function yardConflict(trackId, type, occupancy, stoppedVehicle) {
     if (trackId === 'manual') return { conflict: false, reason: '' };
     const sameTrack = item => item.via === trackId || item.zones?.includes(trackId);
     const vehicle = occupancy.vehicles.find(item => sameTrack(item) && vehicleBlocks(item, type));
     if (vehicle) {
       return { conflict: true, reason: `${trackId} · ${vehicle.vehicleType || 'VAF'} ${vehicle.vehicleStopped ? 'detenida' : 'en maniobra'}. ${type === 'vehicle' ? 'El sector ya tiene un vehículo auxiliar.' : 'El personal a pie solo puede ingresar cuando la VAF esté detenida.'}` };
     }
-    const crew = type === 'vehicle' && occupancy.crews.find(item => sameTrack(item) && !item.inSafeZone);
+    const crew = type === 'vehicle' && occupancy.crews.find(item => sameTrack(item) && crewBlocksVehicle(item, stoppedVehicle));
     if (crew) return { conflict: true, reason: `${trackId} · ${crew.responsible} está en vía. Repliega la cuadrilla a zona segura antes de iniciar la maniobra.` };
     return { conflict: false, reason: '' };
   }
 
-  function conflict(branch, type) {
-    read();
-    const blocking = records.find(item => item.branch === branch && !item.pendingStart &&
-      (item.type === 'vehicle' ? vehicleBlocks(item, type) : (type === 'vehicle' && !item.inSafeZone)));
-    return blocking ? { conflict: true, reason: `${branch} ocupado desde ${origin} por ${blocking.responsible || blocking.vehicleType || blocking.id}.` } : null;
+  function conflict(branch, type, map = target, stoppedVehicle, ignoreJob) {
+    const other = map === 'VP' ? 'PTSA' : 'VP';
+    if (other === origin) read();
+    const jobs = other === origin ? records : branchJobs(readMap(other));
+    const blocking = jobs.find(item => item.branch === branch && !item.pendingStart && !ignoreJob?.(item) &&
+      (item.type === 'vehicle' ? vehicleBlocks(item, type) : (type === 'vehicle' && crewBlocksVehicle(item, stoppedVehicle))));
+    return blocking ? { conflict: true, reason: `${branch} ocupado desde ${other} por ${blocking.responsible || blocking.vehicleType || blocking.id}.` } : null;
   }
 
-  return { init, conflict, yardConflict, yardStorageKey, readYard, saveYardImports };
+  return { init, refresh, conflict, yardConflict, yardStorageKey, vpStorageKey: keys.VP,
+    readMap, saveMap, saveImports, branchOf, branchJobs, activeOccupancy, responsibleKey,
+    crewBlocksVehicle, planStart, confirmStopped };
 })();
 
 function initWorkDock() {

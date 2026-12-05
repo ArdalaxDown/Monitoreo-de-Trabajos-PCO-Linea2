@@ -2,7 +2,7 @@
  * ==============================================================================
  * IMPORTADOR DE TRABAJOS DEL SPCO (EXCEL → VERIFICACIÓN → VÍA)
  * Copiar desde Excel (con encabezados), procesar, verificar en tabla e importar.
- * Requiere simulator.js cargado antes (usa ZONAS_VIA, appState, renderAll, etc.)
+ * Comparte el borrador y clasifica los destinos desde VP o PTSA.
  *
  * El tramo sale de COMENTARIOS DEL PCO (lo escribe el supervisor):
  *   "E20-E21 via 2"        → tramo E20–E21 solo en Vía 2
@@ -57,6 +57,7 @@ const SPCO_RAMAL = {
   D2: { xMin: 3340, xMax: 3440, zone: 'Z-RAMAL-D2', label: 'Ramal D2 hacia PTSA' }
 };
 
+const SPCO_DESDE_PTSA = document.body.classList.contains('ptsa-body');
 const SPCO_BORRADOR_KEY = 'ATS_SPCO_BORRADOR_V1';
 let spcoFilas = [];
 let spcoBorrador = [];
@@ -302,8 +303,9 @@ function spcoConstruirFilas(parsed, seleccion = new Map()) {
     return { error: 'Faltan columnas en los datos copiados: ' + faltantes.map(k => SPCO_COLUMNAS[k]).join(', ') + '. Copia también los encabezados.' };
   }
 
-  const existentes = [...appState.crews, ...appState.vehicles];
-  const patio = BranchWork.readYard();
+  const vp = SPCO_DESDE_PTSA ? BranchWork.readMap('VP') : appState;
+  const patio = SPCO_DESDE_PTSA ? ptsaState : BranchWork.readMap('PTSA');
+  const existentes = [...(vp.crews || []), ...(vp.vehicles || [])];
   const existentesPatio = [...(patio.crews || []), ...(patio.vehicles || [])];
   const otsVistas = new Set();
   const filas = [];
@@ -399,15 +401,17 @@ function spcoConstruirFilas(parsed, seleccion = new Map()) {
   }
 
   if (!filas.length) return { error: 'No se encontraron trabajos. Revisa que los datos tengan encabezados y filas.' };
-  spcoMarcarConflictos(filas, patio);
+  spcoMarcarConflictos(filas, vp, patio);
   return { filas };
 }
 
-function spcoNombreResponsable(valor) {
-  return normalizarIdentidadVisual(valor).replace(/[\s/]+$/, '');
+function spcoEsTrabajoCoordinado(responsable, tipo, item, otroTipo) {
+  if (!responsable || tipo === otroTipo) return false;
+  const nombre = item.fila?.responsable ?? (otroTipo === 'vehicle' ? item.driver || item.responsible : item.responsible);
+  return BranchWork.responsibleKey(nombre) === responsable;
 }
 
-function spcoMarcarConflictos(filas, patio) {
+function spcoMarcarConflictos(filas, vp, patio) {
   const candidatas = filas.filter(f => f.estado !== 'error');
   const proyecciones = candidatas.flatMap(f => f.vias.map(via => ({
     fila: f, via, zones: f.zones, inSafeZone: f.inSafeZone,
@@ -418,27 +422,23 @@ function spcoMarcarConflictos(filas, patio) {
   for (const fila of candidatas) {
     if (fila.inSafeZone) continue;
     const otras = proyecciones.filter(item => item.fila !== fila && item.fila.mapa === fila.mapa);
-    const activos = fila.mapa === 'VP' ? appState : patio;
+    const activos = fila.mapa === 'VP' ? vp : patio;
     const tipo = fila.tipo === 'pie' ? 'crew' : 'vehicle';
-    const responsable = spcoNombreResponsable(fila.responsable);
+    const responsable = BranchWork.responsibleKey(fila.responsable);
 
-    // Las fichas coordinadas pueden quedar juntas en espera. El inicio
-    // vuelve a validar contra los trabajos que ya ocupan el tramo.
-    const debeValidarse = (item, otroTipo) => {
-      if (!responsable || tipo === otroTipo) return true;
-      const nombre = item.fila?.responsable ?? (otroTipo === 'vehicle' ? item.driver : item.responsible);
-      return !(item.fila || item.pendingStart) || spcoNombreResponsable(nombre) !== responsable;
-    };
+    // La excepción se aplica al registro en espera. Iniciar actividad valida la ocupación real.
+    const esCoordinado = (item, otroTipo) => spcoEsTrabajoCoordinado(responsable, tipo, item, otroTipo);
     const ocupacion = {
       crews: [...(activos.crews || []), ...otras.filter(item => item.fila.tipo === 'pie')]
-        .filter(item => debeValidarse(item, 'crew')),
+        .filter(item => !esCoordinado(item, 'crew')),
       vehicles: [...(activos.vehicles || []), ...otras.filter(item => item.fila.tipo === 'vehiculo')]
-        .filter(item => debeValidarse(item, 'vehicle'))
+        .filter(item => !esCoordinado(item, 'vehicle'))
     };
     const motivos = [];
     for (const via of fila.vias) {
       if (fila.mapa === 'VP') {
-        const resultado = checkZonesConflict(fila.zones, via, tipo, null, ocupacion);
+        const resultado = conflictoEnViaPrincipal(
+          fila.zones, via, tipo, null, ocupacion, undefined, item => esCoordinado(item, item.type));
         if (resultado.conflict) motivos.push(resultado.reason);
       } else {
         const resultado = BranchWork.yardConflict(via, tipo, ocupacion);
@@ -683,22 +683,65 @@ function spcoImportar() {
   });
 
   try {
-    BranchWork.saveYardImports(patio);
+    BranchWork.saveImports({ VP: viaPrincipal, PTSA: patio });
   } catch (error) {
-    spcoAlert('error', 'No se pudo guardar la importación de PTSA. ' + error.message);
+    spcoAlert('error', 'No se pudo guardar la importación. ' + error.message);
     return;
   }
-  appState.crews.push(...viaPrincipal.crews);
-  appState.vehicles.push(...viaPrincipal.vehicles);
-  appState.historyLog.push(...viaPrincipal.historyLog);
-
-  persistState();
-  renderAll();
+  if (SPCO_DESDE_PTSA) {
+    loadPersistedStatePTSA();
+    BranchWork.refresh();
+    renderAllPTSA();
+  } else {
+    appState.crews.push(...viaPrincipal.crews);
+    appState.vehicles.push(...viaPrincipal.vehicles);
+    appState.historyLog.push(...viaPrincipal.historyLog);
+    persistState();
+    renderAll();
+  }
   playSound('coin');
   showToast(`${creadas} ficha(s) importadas desde el SPCO.`, 'success');
   spcoQuitarFilas(seleccionadas);
   if (spcoGuardarBorrador()) spcoAlert('success', `${creadas} ficha(s) importadas. Los trabajos restantes quedan en revisión.`);
 }
+
+document.body.insertAdjacentHTML('beforeend', `
+  <div class="modal-overlay" id="modal-import-spco">
+    <div class="modal-window spco-modal-window">
+      <div class="modal-header">
+        <h3><span>📥</span> Importar trabajos del SPCO</h3>
+        <button class="modal-close-btn" data-close="modal-import-spco">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="spco-help">
+          Copia desde Excel las columnas con encabezados (EMPRESA CONTRATISTA, ORDEN DE TRABAJO, RESPONSABLE DEL TRABAJO,
+          COMENTARIOS DEL PCO, RADIO TETRA y, si existe, USO DE VAF / TREN) y pégalas aquí.
+          <br>Bloque SPCO: <code>UBICACIÓN: D2 | N PERSONAS: 5 | VAF NÚMERO: NO | OBS: retiro de pértiga</code>
+          <br>En VAF NÚMERO escribe la unidad o el tipo de vehículo (por ejemplo 112, Bivial o Manlift). Usa NO, NINGUNA o deja el campo vacío para trabajos a pie. En OBS puedes indicar ZONA SEGURA o SIN INGRESO A VÍA. Para Patio Taller usa TK1 a TK5, TestTrack o ZM.
+          <br>También se aceptan comentarios anteriores como <code>E20-E21 via 2</code> o <code>PV20 - E24</code>.
+          <br>Sin vía = ambas vías. Con "via 1" o "via 2" = solo esa vía.
+          <br>Vehículo si aparece VAF, DRESINA, UNIMON, BIVIAL, LOCOMOTORA, etc. Si no aparece ninguna, es a pie.
+        </p>
+        <textarea id="spco-input" class="spco-input" aria-label="Datos de Excel con encabezados" placeholder="Pega aquí los datos copiados desde Excel (con encabezados)"></textarea>
+
+        <div class="spco-actions">
+          <button type="button" class="action-btn btn-primary" id="spco-process">Procesar y verificar</button>
+          <button type="button" class="action-btn" id="spco-clear">Limpiar texto</button>
+        </div>
+
+        <div id="spco-alert" class="spco-alert" hidden></div>
+        <div id="spco-summary" class="spco-summary"></div>
+        <div id="spco-table-wrap"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="action-btn btn-primary" id="spco-import" disabled>Importar seleccionados</button>
+        <button type="button" class="action-btn" data-close="modal-import-spco">Cerrar</button>
+      </div>
+    </div>
+  </div>
+`);
 
 document.addEventListener('DOMContentLoaded', () => {
   try {
@@ -706,12 +749,25 @@ document.addEventListener('DOMContentLoaded', () => {
     if (Array.isArray(guardado)) spcoBorrador = guardado;
   } catch { /* El importador puede iniciar con un borrador vacío. */ }
 
+  window.addEventListener('storage', event => {
+    if (event.key === SPCO_BORRADOR_KEY) {
+      try {
+        spcoBorrador = JSON.parse(event.newValue || '[]') || [];
+      } catch {
+        spcoBorrador = [];
+      }
+    }
+    if ([SPCO_BORRADOR_KEY, BranchWork.vpStorageKey, BranchWork.yardStorageKey].includes(event.key)) {
+      if (document.getElementById('modal-import-spco').classList.contains('active')) spcoValidarBorrador();
+    }
+  });
+
   const btnOpen = document.getElementById('btn-open-spco-import');
   if (btnOpen) {
     btnOpen.addEventListener('click', () => {
       playSound('click');
       spcoValidarBorrador();
-      openModal('modal-import-spco');
+      (SPCO_DESDE_PTSA ? openModalPTSA : openModal)('modal-import-spco');
     });
   }
 
