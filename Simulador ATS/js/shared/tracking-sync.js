@@ -121,9 +121,9 @@
     busy = true;
     try {
       if (!access?.may_read) {
-        const firstVisit = !sessionStorage.getItem('ATS_HUB_VISIT_V1');
+        const firstVisit = sessionStorage.getItem('ATS_HUB_VISIT_V1') !== hub.user;
         [access] = await hub.rpc(firstVisit ? 'ats_register_session' : 'ats_tracking_access');
-        sessionStorage.setItem('ATS_HUB_VISIT_V1', '1');
+        sessionStorage.setItem('ATS_HUB_VISIT_V1', hub.user);
         if (!access?.may_read) {
           indicator.textContent = 'ATS · acceso pendiente';
           notify('La sesión está registrada. El acceso al tablero queda pendiente hasta que el administrador lo habilite.', true);

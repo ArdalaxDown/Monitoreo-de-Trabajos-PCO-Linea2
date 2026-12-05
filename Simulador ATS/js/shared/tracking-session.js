@@ -3,41 +3,85 @@ const ATSHubSession = (() => {
   const endpoint = 'https://tsuyezwneftcsxpqooud.supabase.co';
   const publishable = 'sb_publishable_H6vS1yXc1KRS9k8Us7kkHA_L8UeJjYJ';
   const returnUrl = 'https://ardalaxdown.github.io/Monitoreo-de-Trabajos-PCO-Linea2/Simulador%20ATS/';
-  const sessionKey = 'ATS_HUB_SESSION_V1';
+  const sessionKey = 'ATS_HUB_REMEMBERED_SESSION_V1';
+  const legacyKey = 'ATS_HUB_SESSION_V1';
+  const visitKey = 'ATS_HUB_VISIT_V1';
   const hash = new URLSearchParams(window.location.hash.slice(1));
   const expiredLink = hash.get('error_code') === 'otp_expired';
   const invitationToken = hash.get('ats_invite');
   const invitationType = hash.get('ats_type');
   const pendingInvitation = /^[A-Za-z0-9_-]{30,200}$/.test(invitationToken || '')
     && ['invite', 'magiclink'].includes(invitationType);
-  let session = null;
-  try {
-    if (hash.has('access_token') && hash.has('refresh_token')) {
-      session = {
-        access_token: hash.get('access_token'),
-        refresh_token: hash.get('refresh_token'),
-        expires_at: Number(hash.get('expires_at')) || Date.now() / 1000 + Number(hash.get('expires_in') || 3600)
-      };
-      history.replaceState(null, '', location.pathname + location.search);
-      sessionStorage.setItem(sessionKey, JSON.stringify(session));
-      sessionStorage.removeItem('ATS_HUB_VISIT_V1');
-    } else {
-      session = JSON.parse(sessionStorage.getItem(sessionKey) || 'null');
-      if (expiredLink) history.replaceState(null, '', location.pathname + location.search);
-    }
-  } catch { session = null; }
-
   // El identificador del JWT solo separa cachés locales. El servidor autentica cada llamada.
-  let user = '';
-  try {
-    const payload = session?.access_token.split('.')[1];
-    if (payload) user = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))).sub;
-  } catch { /* Un token inválido no activa el modo compartido. */ }
-  const connected = /^[0-9a-f-]{36}$/i.test(user || '');
+  function accountOf(session) {
+    try {
+      const payload = session.access_token.split('.')[1];
+      const { sub } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+      return /^[0-9a-f-]{36}$/i.test(sub) ? sub : '';
+    } catch {
+      return '';
+    }
+  }
+
+  function readSession(storage, key) {
+    try {
+      const value = JSON.parse(storage.getItem(key));
+      return accountOf(value) && value.refresh_token ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function remember(value) {
+    const data = JSON.stringify(value);
+    try {
+      localStorage.setItem(sessionKey, data);
+      sessionStorage.removeItem(legacyKey);
+    } catch {
+      sessionStorage.setItem(legacyKey, data);
+    }
+  }
+
+  function currentSession() {
+    return readSession(localStorage, sessionKey) || readSession(sessionStorage, legacyKey);
+  }
+
+  const returningWithLink = hash.has('access_token') && hash.has('refresh_token');
+  if (returningWithLink || expiredLink) {
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  if (returningWithLink) {
+    const granted = {
+      access_token: hash.get('access_token'),
+      refresh_token: hash.get('refresh_token'),
+      expires_at: Number(hash.get('expires_at')) || Date.now() / 1000 + Number(hash.get('expires_in') || 3600)
+    };
+    if (accountOf(granted) && granted.refresh_token) {
+      remember(granted);
+      sessionStorage.removeItem(visitKey);
+    }
+  } else {
+    const existing = readSession(sessionStorage, legacyKey);
+    if (existing && !readSession(localStorage, sessionKey)) remember(existing);
+  }
+
+  const user = accountOf(currentSession());
+  const connected = Boolean(user);
   // Las cachés de versiones anteriores no deben volver a cargar trabajos previos al arranque compartido.
   const storagePrefix = `ATS_HUB_V2_${connected ? user : 'SIGNED_OUT'}`;
   const storageKeys = { VP: `${storagePrefix}_VP`, PTSA: `${storagePrefix}_PTSA` };
   const draftKey = `${storagePrefix}_SPCO`;
+
+  window.addEventListener('storage', event => {
+    if (event.key !== sessionKey && event.key !== null) return;
+    sessionStorage.removeItem(legacyKey);
+    if (accountOf(currentSession()) === user) return;
+    sessionStorage.removeItem(visitKey);
+    if (!pendingInvitation) location.reload();
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && accountOf(currentSession()) !== user) location.reload();
+  });
 
   async function post(path, body, token) {
     const response = await fetch(endpoint + path, {
@@ -58,16 +102,40 @@ const ATSHubSession = (() => {
   }
 
   let refreshing;
+
+  async function renewSession() {
+    // Leer después de tomar el bloqueo evita reutilizar un token rotado en otra pestaña.
+    const value = currentSession();
+    if (!value || accountOf(value) !== user) throw new Error('Inicia sesión en el ATS.');
+    if (value.expires_at > Date.now() / 1000 + 60) return value.access_token;
+    let next;
+    try {
+      next = await post('/auth/v1/token?grant_type=refresh_token', { refresh_token: value.refresh_token });
+    } catch (error) {
+      if (['refresh_token_not_found', 'refresh_token_already_used', 'session_not_found'].includes(error.code)
+          && currentSession()?.refresh_token === value.refresh_token) {
+        localStorage.removeItem(sessionKey);
+        sessionStorage.removeItem(legacyKey);
+        sessionStorage.removeItem(visitKey);
+        location.reload();
+      }
+      throw error;
+    }
+    if (currentSession()?.refresh_token === value.refresh_token) {
+      next.expires_at ||= Date.now() / 1000 + next.expires_in;
+      remember(next);
+    }
+    const current = currentSession();
+    if (!current || accountOf(current) !== user) throw new Error('Inicia sesión en el ATS.');
+    return current.access_token;
+  }
+
   async function accessToken() {
-    if (!connected) throw new Error('Inicia sesión en el seguimiento compartido.');
-    if (session.expires_at > Date.now() / 1000 + 60) return session.access_token;
-    refreshing ||= post('/auth/v1/token?grant_type=refresh_token', { refresh_token: session.refresh_token })
-      .then(next => {
-        session = next;
-        session.expires_at ||= Date.now() / 1000 + next.expires_in;
-        sessionStorage.setItem(sessionKey, JSON.stringify(session));
-        return session.access_token;
-      }).finally(() => { refreshing = null; });
+    const value = currentSession();
+    if (!value || accountOf(value) !== user) throw new Error('Inicia sesión en el ATS.');
+    if (value.expires_at > Date.now() / 1000 + 60) return value.access_token;
+    refreshing ||= (navigator.locks ? navigator.locks.request(sessionKey, renewSession) : renewSession())
+      .finally(() => { refreshing = null; });
     return refreshing;
   }
 
@@ -76,7 +144,7 @@ const ATSHubSession = (() => {
   }
 
   return {
-    connected, storageKeys, draftKey, rpc, pendingInvitation, expiredLink,
+    connected, user, storageKeys, draftKey, rpc, pendingInvitation, expiredLink,
     acceptInvitation() {
       if (!pendingInvitation) return;
       const verify = new URL(endpoint + '/auth/v1/verify');
@@ -90,8 +158,9 @@ const ATSHubSession = (() => {
       try {
         if (connected) await post('/auth/v1/logout?scope=local', {}, await accessToken());
       } finally {
-        sessionStorage.removeItem(sessionKey);
-        sessionStorage.removeItem('ATS_HUB_VISIT_V1');
+        if (accountOf(readSession(localStorage, sessionKey)) === user) localStorage.removeItem(sessionKey);
+        sessionStorage.removeItem(legacyKey);
+        sessionStorage.removeItem(visitKey);
         location.reload();
       }
     }
