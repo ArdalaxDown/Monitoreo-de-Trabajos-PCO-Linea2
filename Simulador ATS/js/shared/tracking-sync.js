@@ -28,6 +28,7 @@
     </form>
     <p role="status" data-sync-status></p>
     <div class="ats-sync-actions">
+      <button type="button" data-accept-invitation hidden>Aceptar la invitación</button>
       <button type="button" data-first-sync hidden>Usar seguimiento de este navegador</button>
       <button type="button" data-recover-sync hidden>Cargar última versión compartida</button>
       <button type="button" data-retry-sync hidden>Volver a conectar</button>
@@ -275,7 +276,12 @@
   }
   admin.addEventListener('click', () => showAdmin().catch(() => notify('No se pudo cargar la administración.')));
 
-  if (hub.connected) {
+  if (hub.pendingInvitation) {
+    get('signin').hidden = true;
+    get('accept-invitation').hidden = false;
+    get('accept-invitation').addEventListener('click', hub.acceptInvitation, { once: true });
+    notify('Confirma la invitación individual para entrar al piloto del ATS.', true);
+  } else if (hub.connected) {
     notify('Conectando con el seguimiento compartido…', true);
     void refresh();
     setInterval(orderedTick, 5000);

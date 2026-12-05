@@ -6,6 +6,10 @@ const ATSHubSession = (() => {
   const localKeys = { VP: 'ATS_REPLICA_VP_V7_ULTIMATE', PTSA: 'ATS_PTSA_STATE_V1' };
   const sessionKey = 'ATS_HUB_SESSION_V1';
   const hash = new URLSearchParams(window.location.hash.slice(1));
+  const invitationToken = hash.get('ats_invite');
+  const invitationType = hash.get('ats_type');
+  const pendingInvitation = /^[A-Za-z0-9_-]{30,200}$/.test(invitationToken || '')
+    && ['invite', 'magiclink'].includes(invitationType);
   let session = null;
   try {
     if (hash.has('access_token') && hash.has('refresh_token')) {
@@ -70,7 +74,15 @@ const ATSHubSession = (() => {
   }
 
   return {
-    connected, storageKeys, localKeys, rpc,
+    connected, storageKeys, localKeys, rpc, pendingInvitation,
+    acceptInvitation() {
+      if (!pendingInvitation) return;
+      const verify = new URL(endpoint + '/auth/v1/verify');
+      verify.search = new URLSearchParams({
+        token: invitationToken, type: invitationType, redirect_to: returnUrl
+      }).toString();
+      window.location.replace(verify.href);
+    },
     signIn: email => post(`/auth/v1/otp?redirect_to=${encodeURIComponent(returnUrl)}`, { email, create_user: true }),
     async signOut() {
       try {
