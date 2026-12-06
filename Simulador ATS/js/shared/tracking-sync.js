@@ -15,7 +15,16 @@
   const indicator = document.createElement('button');
   indicator.type = 'button';
   indicator.className = 'action-btn';
-  indicator.textContent = hub.connected ? 'Conectando ATS…' : 'Ingresar al ATS';
+  const beacon = document.querySelector('.system-vitality-badge');
+  function setSyncStatus(label, state, description = label) {
+    indicator.textContent = label;
+    if (!beacon) return;
+    beacon.dataset.state = state;
+    beacon.title = description;
+    beacon.setAttribute('aria-label', description);
+  }
+  if (hub.connected) setSyncStatus('Conectando ATS…', 'pending');
+  else setSyncStatus('Ingresar al ATS', 'disconnected', 'Sin conexión al ATS');
   controls.insertBefore(indicator, document.getElementById('btn-open-spco-import'));
 
   const panel = document.createElement('dialog');
@@ -105,7 +114,7 @@
   }
 
   function statusReady() {
-    indicator.textContent = access.may_write ? 'ATS compartido' : 'ATS compartido · lectura';
+    setSyncStatus(access.may_write ? 'ATS compartido' : 'ATS compartido · lectura', 'ready', 'ATS sincronizado');
     notify(`Seguimiento al día · revisión ${revision}.`);
     retry.hidden = true;
     recover.hidden = true;
@@ -116,12 +125,12 @@
     if (error.code === '40001') {
       conflict = true;
       sessionStorage.setItem('ATS_HUB_RECOVERY_V1', JSON.stringify(pending));
-      indicator.textContent = 'ATS · cambios por revisar';
+      setSyncStatus('ATS · cambios por revisar', 'error');
       recover.hidden = false;
       retry.hidden = true;
       notify('Otro puesto guardó una versión más nueva. Esta copia se conserva en este navegador. Carga la versión compartida para continuar.', true);
     } else {
-      indicator.textContent = 'ATS · sin sincronizar';
+      setSyncStatus('ATS · sin sincronizar', 'error');
       retry.hidden = false;
       notify(error.status === 401 ? 'Vuelve a iniciar sesión para conectar con el seguimiento.' : 'No se pudo sincronizar. El tablero conserva el último estado local.', true);
     }
@@ -136,7 +145,7 @@
         [access] = await hub.rpc(firstVisit ? 'ats_register_session' : 'ats_tracking_access');
         sessionStorage.setItem('ATS_HUB_VISIT_V1', hub.user);
         if (!access?.may_read) {
-          indicator.textContent = 'ATS · acceso pendiente';
+          setSyncStatus('ATS · acceso pendiente', 'pending');
           notify('La sesión está registrada. El acceso al tablero queda pendiente hasta que el administrador lo habilite.', true);
           return;
         }
@@ -145,7 +154,7 @@
       if (pending) return;
       if (!remote) {
         ready = false;
-        indicator.textContent = 'ATS · sin seguimiento';
+        setSyncStatus('ATS · sin seguimiento', 'error');
         retry.hidden = false;
         notify('El seguimiento compartido aún no está disponible. Vuelve a conectar o avisa al administrador.', true);
         return;
@@ -196,7 +205,7 @@
     const current = snapshot();
     if (!pending && JSON.stringify(current) === baseline) return;
     pending = current;
-    indicator.textContent = 'ATS · guardando…';
+    setSyncStatus('ATS · guardando…', 'pending');
     clearTimeout(timer);
     timer = setTimeout(orderedTick, 150);
   });

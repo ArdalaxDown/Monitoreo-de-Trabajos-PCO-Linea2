@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sistema ATS — Patio Taller Santa Anita (PTSA) | ATS OCIR</title>
-  <link rel="stylesheet" href="css/base.css?v=20261203_interfaz">
+  <link rel="stylesheet" href="css/base.css?v=20261206_barra_sencilla">
   <link rel="stylesheet" href="css/track-svg.css?v=20261203_rendimiento">
-  <link rel="stylesheet" href="css/sprites-animations.css?v=20261203_rendimiento">
+  <link rel="stylesheet" href="css/sprites-animations.css?v=20261206_barra_sencilla">
   <link rel="stylesheet" href="css/modals-dock.css?v=20261204_bitacora_permiso">
   <link rel="stylesheet" href="css/ptsa.css?v=20261205_bitacora_importacion">
   <link rel="stylesheet" href="css/tracking-sync.css?v=20261206_contrasena">
@@ -42,7 +42,7 @@
         </div>
       </div>
 
-      <div class="telemetry-card">
+      <div class="telemetry-card" hidden>
         <span class="card-icon">🚧</span>
         <div class="card-info">
           <label>Zonas Ocupadas</label>
@@ -54,10 +54,8 @@
         <span id="sound-icon">🔊</span> <span id="sound-text">Audio ATS</span>
       </button>
 
-      <!-- Indicador de Vitalidad del Sistema ATS -->
-      <div class="system-vitality-badge" title="Indicador de Vitalidad del Sistema ATS (Watchdog RGB activo en tiempo real)">
-        <div class="rgb-triangle-beacon"></div>
-        <span class="vitality-text">VITALIDAD PTSA</span>
+      <div class="system-vitality-badge" role="img" aria-label="Sin conexión al ATS" title="Sin conexión al ATS">
+        <span class="rgb-triangle-beacon" aria-hidden="true"></span>
       </div>
 
       <div id="clock-display">14:38:05</div>
@@ -91,11 +89,6 @@
     </div>
 
     <div class="toolbar-group">
-      <!-- Control de Tensión de Catenaria de Patio (1500V DC) -->
-      <button class="action-btn btn-catenary" id="btn-catenary-panel" title="Gestión de Catenaria 1500V DC en Patio Taller (Zonas A, B y C)">
-        <span id="catenary-icon">⚡</span> <span id="catenary-status-text">Catenaria PTSA: 1500V</span>
-      </button>
-
       <button class="action-btn btn-sheet" id="btn-open-daily-sheet" title="Generar Parte Diario oficial PTSA para firma manuscrita de SPCO y Jefe de Patio">
         <span>📝</span> Parte Diario PTSA
       </button>
@@ -111,6 +104,12 @@
       <button class="action-btn" id="btn-clear-all" title="Despejar todas las cuadrillas y vehículos en PTSA">
         <span>🧹</span> Despejar Patio
       </button>
+      <details class="toolbar-more">
+        <summary class="action-btn">Más opciones</summary>
+        <button class="action-btn btn-catenary" id="btn-catenary-panel" title="Gestión de Catenaria 1500V DC en Patio Taller (Zonas A, B y C)">
+          <span id="catenary-icon">⚡</span> <span id="catenary-status-text">Catenaria PTSA: 1500V</span>
+        </button>
+      </details>
     </div>
   </nav>
 
@@ -588,6 +587,6 @@
   <script src="js/ptsa/ptsa.js?v=20261205_compartido"></script>
   <script src="js/vp/importador-spco.js?v=20261205_seguimiento_unico"></script>
   <script src="js/shared/tracking-backup.js?v=20261205"></script>
-  <script src="js/shared/tracking-sync.js?v=20261206_contrasena"></script>
+  <script src="js/shared/tracking-sync.js?v=20261206_barra_sencilla"></script>
 </body>
 </html>

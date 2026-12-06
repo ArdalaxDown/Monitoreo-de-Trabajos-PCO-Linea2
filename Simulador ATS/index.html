@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Simulador ATS — Monitoreo de Trabajos en Vía Principal | OCIR Línea 2</title>
-  <link rel="stylesheet" href="css/base.css?v=20261203_interfaz">
+  <link rel="stylesheet" href="css/base.css?v=20261206_barra_sencilla">
   <link rel="stylesheet" href="css/track-svg.css?v=20261203_rendimiento">
-  <link rel="stylesheet" href="css/sprites-animations.css?v=20261203_rendimiento">
+  <link rel="stylesheet" href="css/sprites-animations.css?v=20261206_barra_sencilla">
   <link rel="stylesheet" href="css/modals-dock.css?v=20261204_bitacora_permiso">
 
   <link rel="stylesheet" href="css/tracking-sync.css?v=20261206_contrasena">
@@ -42,7 +42,7 @@
         </div>
       </div>
 
-      <div class="telemetry-card">
+      <div class="telemetry-card" hidden>
         <span class="card-icon">🚧</span>
         <div class="card-info">
           <label>Zonas Ocupadas</label>
@@ -56,10 +56,8 @@
         <span id="sound-icon">🔊</span> <span id="sound-text">Audio ATS</span>
       </button>
 
-            <!-- Indicador de Vitalidad del Sistema ATS (Watchdog RGB a 60 FPS) -->
-      <div class="system-vitality-badge" title="Indicador de Vitalidad del Sistema ATS (Watchdog RGB activo en tiempo real)">
-        <div class="rgb-triangle-beacon"></div>
-        <span class="vitality-text">VITALIDAD ATS</span>
+      <div class="system-vitality-badge" role="img" aria-label="Sin conexión al ATS" title="Sin conexión al ATS">
+        <span class="rgb-triangle-beacon" aria-hidden="true"></span>
       </div>
 
       <div id="clock-display">00:00:00</div>
@@ -92,11 +90,6 @@
     </div>
 
     <div class="toolbar-group">
-      <!-- Control de Tensión de Catenaria 1500V DC -->
-      <button class="action-btn btn-catenary" id="btn-catenary-panel" title="Gestión de Tensión en Catenaria (1500V DC) — Corte por tramos o general">
-        <span id="catenary-icon">⚡</span> <span id="catenary-status-text">1500V: Conforme</span>
-      </button>
-
       <button class="action-btn btn-sheet" id="btn-open-daily-sheet" title="Generar Reporte SPCO para impresión y firma de SPCO y Operador">
         <span>📝</span> Reporte SPCO
       </button>
@@ -114,6 +107,12 @@
       <button class="action-btn" id="btn-clear-all" title="Despejar todas las cuadrillas y vehículos en vía">
         <span>🧹</span> Despejar Vía
       </button>
+      <details class="toolbar-more">
+        <summary class="action-btn">Más opciones</summary>
+        <button class="action-btn btn-catenary" id="btn-catenary-panel" title="Gestión de Tensión en Catenaria (1500V DC) — Corte por tramos o general">
+          <span id="catenary-icon">⚡</span> <span id="catenary-status-text">1500V: Conforme</span>
+        </button>
+      </details>
     </div>
   </nav>
 
@@ -1246,7 +1245,7 @@
           <ul>
             <li><strong>Código Konami:</strong> <span class="arcade-cheat-code">↑ ↑ ↓ ↓ ← → ← → B A</span> activa el modo Super Saiyan.</li>
             <li><strong>Palabras clave:</strong> escribe <span class="arcade-cheat-code">dbz</span>, <span class="arcade-cheat-code">mario</span>, <span class="arcade-cheat-code">poke</span>, <span class="arcade-cheat-code">zelda</span> o <span class="arcade-cheat-code">eva</span> en cualquier momento.</li>
-            <li><strong>Clics secretos:</strong> 3 en la insignia <span class="arcade-cheat-code">[L2]</span> (Mario), 5 en <span class="arcade-cheat-code">VITALIDAD ATS</span> (DBZ) o 5 en el <span class="arcade-cheat-code">RELOJ</span> (Evangelion).</li>
+            <li><strong>Clics secretos:</strong> 3 en la insignia <span class="arcade-cheat-code">[L2]</span> (Mario), 5 en <span class="arcade-cheat-code">TRIÁNGULO</span> (DBZ) o 5 en el <span class="arcade-cheat-code">RELOJ</span> (Evangelion).</li>
           </ul>
         </div>
       </div>
@@ -1311,6 +1310,6 @@
   <script src="js/vp/dock-reports.js?v=20261205_seguimiento_unico"></script>
   <script src="js/vp/importador-spco.js?v=20261205_seguimiento_unico"></script>
   <script src="js/shared/tracking-backup.js?v=20261205"></script>
-  <script src="js/shared/tracking-sync.js?v=20261206_contrasena"></script>
+  <script src="js/shared/tracking-sync.js?v=20261206_barra_sencilla"></script>
 </body>
 </html>
