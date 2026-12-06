@@ -20,13 +20,21 @@
 
   const panel = document.createElement('dialog');
   panel.className = 'ats-sync-panel';
-  panel.classList.toggle('ats-access-panel', !hub.connected || hub.pendingInvitation);
+  panel.classList.toggle('ats-access-panel', !hub.connected || hub.pendingInvitation || hub.recoveringPassword);
   panel.setAttribute('aria-labelledby', 'ats-sync-title');
   panel.innerHTML = `
-    <header><h2 id="ats-sync-title">${hub.connected && !hub.pendingInvitation ? 'Seguimiento compartido' : 'Ingresar al ATS'}</h2><button type="button" data-close-sync>Cerrar</button></header>
+    <header><h2 id="ats-sync-title">Ingresar al ATS</h2><button type="button" data-close-sync>Cerrar</button></header>
     <form data-signin>
-      <label>Correo de acceso <input type="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" required></label>
-      <button type="submit">Continuar</button>
+      <label>Correo de acceso <input type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label>Contraseña <input type="password" name="password" autocomplete="current-password" required></label>
+      <button type="submit">Ingresar</button>
+      <button type="button" data-send-password-reset>Enviar correo para cambiar la contraseña</button>
+    </form>
+    <form data-new-password hidden>
+      <label>Nueva contraseña <input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Confirmar contraseña <input type="password" name="confirmation" autocomplete="new-password" minlength="8" required></label>
+      <button type="submit">Guardar contraseña</button>
+      <button type="button" data-cancel-password-reset>Volver al ingreso</button>
     </form>
     <p role="status" data-sync-status></p>
     <div class="ats-sync-actions">
@@ -46,6 +54,9 @@
   const recover = get('recover-sync');
   const retry = get('retry-sync');
   const admin = get('admin-sync');
+  const signin = get('signin');
+  const newPassword = get('new-password');
+  const recoveryButton = get('send-password-reset');
 
   function notify(text, blocked = false) {
     get('sync-status').textContent = text;
@@ -193,14 +204,69 @@
   indicator.addEventListener('click', () => { if (!panel.open) panel.showModal(); });
   close.addEventListener('click', () => panel.close());
   panel.addEventListener('cancel', event => { if (close.hidden) event.preventDefault(); });
-  get('signin').hidden = hub.connected;
-  get('logout-sync').hidden = !hub.connected;
+  signin.hidden = hub.connected || hub.pendingInvitation || hub.recoveringPassword;
+  get('logout-sync').hidden = !hub.connected || hub.recoveringPassword;
   get('logout-sync').addEventListener('click', () => hub.signOut().catch(() => notify('No se pudo cerrar la sesión.')));
-  get('signin').addEventListener('submit', event => {
+
+  signin.addEventListener('submit', async event => {
     event.preventDefault();
-    const email = event.currentTarget.elements.email.value.trim();
-    notify(`Abre el enlace que el administrador envió a ${email}. Si todavía no lo tienes, comunícate con el administrador del ATS.`, true);
+    const { email, password } = signin.elements;
+    const button = signin.querySelector('[type="submit"]');
+    button.disabled = true;
+    recoveryButton.disabled = true;
+    notify('Verificando el acceso…', true);
+    try {
+      await hub.signIn(email.value.trim(), password.value);
+    } catch (error) {
+      notify(error.code === 'invalid_credentials'
+        ? 'Revisa el correo y la contraseña.'
+        : error.status === 429 ? 'Espera unos minutos antes de volver a intentar.'
+          : 'No se pudo iniciar sesión. Intenta nuevamente.', true);
+    } finally {
+      password.value = '';
+      button.disabled = false;
+      recoveryButton.disabled = false;
+    }
   });
+
+  recoveryButton.addEventListener('click', async () => {
+    const email = signin.elements.email;
+    if (!email.reportValidity()) return;
+    recoveryButton.disabled = true;
+    try {
+      await hub.sendPasswordRecovery(email.value.trim());
+      notify('Si tu cuenta está registrada, recibirás un correo para cambiar la contraseña. Revisa también el correo no deseado.', true);
+    } catch (error) {
+      notify(error.status === 429 ? 'Se alcanzó el límite de envíos. Intenta más tarde.'
+        : 'El servicio de correo no pudo procesar la recuperación. Comunícate con el administrador del ATS.', true);
+    } finally {
+      recoveryButton.disabled = false;
+    }
+  });
+
+  newPassword.addEventListener('submit', async event => {
+    event.preventDefault();
+    const { password, confirmation } = newPassword.elements;
+    if (password.value !== confirmation.value) {
+      notify('Las dos contraseñas deben coincidir.', true);
+      confirmation.focus();
+      return;
+    }
+    const button = newPassword.querySelector('[type="submit"]');
+    button.disabled = true;
+    try {
+      await hub.updatePassword(password.value);
+    } catch (error) {
+      notify(error.code === 'weak_password' ? 'Elige una contraseña más segura.'
+        : error.code === 'same_password' ? 'Elige una contraseña diferente a la actual.'
+          : error.code === 'otp_expired' || error.status === 401
+            ? 'La recuperación venció. Vuelve al ingreso y pide un correo nuevo.'
+            : 'No se pudo guardar la contraseña. Intenta nuevamente.', true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  get('cancel-password-reset').addEventListener('click', hub.cancelPasswordRecovery);
 
   recover.addEventListener('click', () => {
     conflict = false;
@@ -252,12 +318,16 @@
   }
   admin.addEventListener('click', () => showAdmin().catch(() => notify('No se pudo cargar la administración.')));
 
-  if (hub.pendingInvitation) {
-    get('signin').hidden = true;
+  if (hub.recoveringPassword) {
+    panel.querySelector('h2').textContent = 'Cambiar contraseña';
+    newPassword.hidden = false;
+    notify('Elige una contraseña de al menos 8 caracteres.', true);
+  } else if (hub.pendingInvitation) {
     get('accept-invitation').hidden = false;
     get('accept-invitation').addEventListener('click', hub.acceptInvitation, { once: true });
     notify('Confirma la invitación individual para entrar al piloto del ATS.', true);
   } else if (hub.connected) {
+    panel.querySelector('h2').textContent = 'Seguimiento compartido';
     notify('Conectando con el seguimiento compartido…', true);
     void refresh();
     setInterval(orderedTick, 5000);
@@ -268,7 +338,7 @@
     });
   } else {
     notify(hub.expiredLink
-      ? 'El enlace venció o ya se utilizó. Comunícate con el administrador si necesitas uno nuevo.'
-      : 'Para ingresar, abre el enlace que el administrador envió a tu correo de acceso.', true);
+      ? 'El enlace venció o ya se utilizó. Ingresa con tu contraseña o solicita otro correo para cambiarla.'
+      : 'Usa el correo registrado para ingresar a Vía Principal y Patio Taller.', true);
   }
 })();

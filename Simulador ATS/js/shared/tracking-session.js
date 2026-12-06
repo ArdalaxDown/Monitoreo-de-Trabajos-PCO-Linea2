@@ -6,6 +6,7 @@ const ATSHubSession = (() => {
   const sessionKey = 'ATS_HUB_REMEMBERED_SESSION_V1';
   const legacyKey = 'ATS_HUB_SESSION_V1';
   const visitKey = 'ATS_HUB_VISIT_V1';
+  const recoveryKey = 'ATS_HUB_PASSWORD_RECOVERY_V1';
   const hash = new URLSearchParams(window.location.hash.slice(1));
   const expiredLink = hash.get('error_code') === 'otp_expired';
   const invitationToken = hash.get('ats_invite');
@@ -57,8 +58,13 @@ const ATSHubSession = (() => {
       expires_at: Number(hash.get('expires_at')) || Date.now() / 1000 + Number(hash.get('expires_in') || 3600)
     };
     if (accountOf(granted) && granted.refresh_token) {
-      remember(granted);
-      sessionStorage.removeItem(visitKey);
+      if (hash.get('type') === 'recovery') {
+        sessionStorage.setItem(recoveryKey, JSON.stringify(granted));
+      } else {
+        remember(granted);
+        sessionStorage.removeItem(recoveryKey);
+        sessionStorage.removeItem(visitKey);
+      }
     }
   } else {
     const existing = readSession(sessionStorage, legacyKey);
@@ -67,6 +73,8 @@ const ATSHubSession = (() => {
 
   const user = accountOf(currentSession());
   const connected = Boolean(user);
+  const recovery = readSession(sessionStorage, recoveryKey);
+  const recoveringPassword = Boolean(recovery);
   // Las cachés de versiones anteriores no deben volver a cargar trabajos previos al arranque compartido.
   const storagePrefix = `ATS_HUB_V2_${connected ? user : 'SIGNED_OUT'}`;
   const storageKeys = { VP: `${storagePrefix}_VP`, PTSA: `${storagePrefix}_PTSA` };
@@ -89,9 +97,9 @@ const ATSHubSession = (() => {
     }
   });
 
-  async function post(path, body, token) {
+  async function request(path, body, token, method = 'POST') {
     const response = await fetch(endpoint + path, {
-      method: 'POST', headers: {
+      method, headers: {
         apikey: publishable, 'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000)
@@ -116,7 +124,7 @@ const ATSHubSession = (() => {
     if (value.expires_at > Date.now() / 1000 + 60) return value.access_token;
     let next;
     try {
-      next = await post('/auth/v1/token?grant_type=refresh_token', { refresh_token: value.refresh_token });
+      next = await request('/auth/v1/token?grant_type=refresh_token', { refresh_token: value.refresh_token });
     } catch (error) {
       if (['refresh_token_not_found', 'refresh_token_already_used', 'session_not_found'].includes(error.code)
           && currentSession()?.refresh_token === value.refresh_token) {
@@ -146,11 +154,39 @@ const ATSHubSession = (() => {
   }
 
   async function rpc(name, body = {}) {
-    return post(`/rest/v1/rpc/${name}`, { p_workspace: 'monitoreo', ...body }, await accessToken());
+    return request(`/rest/v1/rpc/${name}`, { p_workspace: 'monitoreo', ...body }, await accessToken());
+  }
+
+  function finishSignIn(session) {
+    if (!accountOf(session) || !session.refresh_token) throw new Error('Sesión de acceso inválida.');
+    session.expires_at ||= Date.now() / 1000 + session.expires_in;
+    remember(session);
+    sessionStorage.removeItem(recoveryKey);
+    sessionStorage.removeItem(visitKey);
+    location.reload();
   }
 
   return {
-    connected, user, storageKeys, draftKey, rpc, pendingInvitation, expiredLink,
+    connected, user, storageKeys, draftKey, rpc, pendingInvitation, expiredLink, recoveringPassword,
+    async signIn(email, password) {
+      finishSignIn(await request('/auth/v1/token?grant_type=password', { email, password }));
+    },
+    sendPasswordRecovery(email) {
+      return request(`/auth/v1/recover?redirect_to=${encodeURIComponent(returnUrl)}`, { email });
+    },
+    async updatePassword(password) {
+      if (!recovery || recovery.expires_at <= Date.now() / 1000) {
+        const error = new Error('Sesión de recuperación vencida.');
+        error.code = 'otp_expired';
+        throw error;
+      }
+      await request('/auth/v1/user', { password }, recovery.access_token, 'PUT');
+      finishSignIn(recovery);
+    },
+    cancelPasswordRecovery() {
+      sessionStorage.removeItem(recoveryKey);
+      location.reload();
+    },
     acceptInvitation() {
       if (!pendingInvitation) return;
       const verify = new URL(endpoint + '/auth/v1/verify');
@@ -161,7 +197,7 @@ const ATSHubSession = (() => {
     },
     async signOut() {
       try {
-        if (connected) await post('/auth/v1/logout?scope=local', {}, await accessToken());
+        if (connected) await request('/auth/v1/logout?scope=local', {}, await accessToken());
       } finally {
         if (accountOf(readSession(localStorage, sessionKey)) === user) localStorage.removeItem(sessionKey);
         sessionStorage.removeItem(legacyKey);
