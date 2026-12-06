@@ -219,13 +219,19 @@
   .ptsa-toolbar .action-btn { min-width: 0; padding-inline: 4px; font-size: .59rem; letter-spacing: .1px; }
 }
 
-.ptsa-map-tools {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  flex: 0 0 auto;
-  background: var(--bg-panel);
+.ptsa-body #monopoly-toolbar.ptsa-toolbar { overflow: visible; }
+.ptsa-toolbar .toolbar-more-panel .ptsa-quicknav {
+  flex-wrap: wrap;
+  padding: 8px 0;
+  overflow: visible;
 }
-.ptsa-map-tools .ptsa-energy-strip { padding: 4px 10px; background: transparent; }
+.ptsa-toolbar .toolbar-more-panel .quicknav-title { flex-basis: 100%; }
+.ptsa-toolbar .toolbar-more-panel .ptsa-energy-strip {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 8px 0 0;
+  border: 0;
+  background: transparent;
+}
 .ptsa-dock-actions { display: flex; align-items: center; gap: 12px; }
 .ptsa-body .yard-rails .rail-bed { stroke: #26364a; stroke-width: 7.1; }
 .ptsa-body .yard-rails .rail-sleepers { stroke: #657e95; stroke-width: 7.4; stroke-dasharray: 1.15 4.35; }
@@ -242,11 +248,9 @@
 .crew-token.yard-token-safe .yard-token-label { stroke: #10b981; }
 .yard-token-selected { filter: drop-shadow(0 0 5px #38bdf8); }
 .yard-token-selected.pending-activity { filter: grayscale(1) drop-shadow(0 0 5px #38bdf8); }
-#bottom-dock.work-dock-lateral .work-table tr[aria-current="true"] td { background: #192f47; }
 .yard-token-name { font-family: ui-monospace, monospace; }
 
 @media (max-width: 1120px) {
-  .ptsa-map-tools { grid-template-columns: minmax(0, 1fr); }
   .ptsa-dock-actions > div:last-child { display: none; }
 }
 @media (max-width: 660px) {

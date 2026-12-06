@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Simulador ATS — Monitoreo de Trabajos en Vía Principal | OCIR Línea 2</title>
-  <link rel="stylesheet" href="css/base.css?v=20261206_barra_sencilla">
+  <link rel="stylesheet" href="css/base.css?v=20261206_bitacora_sectores">
   <link rel="stylesheet" href="css/track-svg.css?v=20261203_rendimiento">
   <link rel="stylesheet" href="css/sprites-animations.css?v=20261206_barra_sencilla">
-  <link rel="stylesheet" href="css/modals-dock.css?v=20261204_bitacora_permiso">
+  <link rel="stylesheet" href="css/modals-dock.css?v=20261206_bitacora_sectores">
 
   <link rel="stylesheet" href="css/tracking-sync.css?v=20261206_contrasena">
 </head>
@@ -109,9 +109,11 @@
       </button>
       <details class="toolbar-more">
         <summary class="action-btn">Más opciones</summary>
-        <button class="action-btn btn-catenary" id="btn-catenary-panel" title="Gestión de Tensión en Catenaria (1500V DC) — Corte por tramos o general">
-          <span id="catenary-icon">⚡</span> <span id="catenary-status-text">1500V: Conforme</span>
-        </button>
+        <div class="toolbar-more-panel">
+          <button class="action-btn btn-catenary" id="btn-catenary-panel" title="Gestión de Tensión en Catenaria (1500V DC) — Corte por tramos o general">
+            <span id="catenary-icon">⚡</span> <span id="catenary-status-text">1500V: Conforme</span>
+          </button>
+        </div>
       </details>
     </div>
   </nav>
@@ -935,7 +937,7 @@
       <div class="work-dock-filters">
         <div class="dock-search-box">
           <span>🔍</span>
-          <input type="text" id="dock-search-input" aria-label="Buscar en la bitácora" placeholder="Buscar permiso, responsable u observación">
+          <input type="text" id="dock-search-input" aria-label="Buscar en la bitácora" placeholder="Permiso, responsable u OBS">
         </div>
         <select id="dock-type-filter" aria-label="Filtrar por tipo de trabajo">
           <option value="">Todos los tipos</option>
@@ -946,25 +948,25 @@
     </div>
 
     <div class="dock-content">
-      <table class="work-table" id="work-table">
-        <thead>
-          <tr>
-            <th class="dock-permit">Permiso de trabajo</th>
-            <th class="dock-responsible">Responsable / Unidad</th>
-            <th class="dock-observation">OBS</th>
-            <th class="dock-row-actions">Acciones</th>
-            <th>Tipo</th>
-            <th>Estado</th>
-            <th>Hora Inicio</th>
-            <th>Empresa / Disciplina</th>
-            <th>Vía</th>
-            <th>Tramos Cubiertos</th>
-            <th>Radio TETRA</th>
-            <th>Personal</th>
-            <th>Hora Salida</th>
+      <table class="work-table" id="work-table" role="table" aria-label="Trabajos registrados">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader" class="dock-permit">Permiso de trabajo</th>
+            <th scope="col" role="columnheader" class="dock-responsible">Responsable / Unidad</th>
+            <th scope="col" role="columnheader" class="dock-observation">OBS</th>
+            <th scope="col" role="columnheader" class="dock-row-actions">Acciones</th>
+            <th scope="col" role="columnheader">Tipo</th>
+            <th scope="col" role="columnheader">Estado</th>
+            <th scope="col" role="columnheader">Hora Inicio</th>
+            <th scope="col" role="columnheader">Empresa / Disciplina</th>
+            <th scope="col" role="columnheader">Vía</th>
+            <th scope="col" role="columnheader">Tramos Cubiertos</th>
+            <th scope="col" role="columnheader">Radio TETRA</th>
+            <th scope="col" role="columnheader">Personal</th>
+            <th scope="col" role="columnheader">Hora Salida</th>
           </tr>
         </thead>
-        <tbody id="work-table-body">
+        <tbody role="rowgroup" id="work-table-body">
           <!-- Filas generadas dinámicamente -->
         </tbody>
       </table>
@@ -1297,7 +1299,7 @@
 
   <!-- Script Principal del Simulador -->
   <script src="js/shared/tracking-session.js?v=20261206_contrasena"></script>
-  <script src="js/shared/branch-work.js?v=20261205_compartido"></script>
+  <script src="js/shared/branch-work.js?v=20261206_bitacora_sectores"></script>
   <script src="js/shared/vp-occupancy.js?v=20261205_importacion_coordinada"></script>
   <script src="js/shared/crew-actions.js?v=20261203_spritecast"></script>
   <script src="js/vp/config-topology.js?v=20261205_spco_patio"></script>
@@ -1307,7 +1309,7 @@
   <script src="js/vp/render-map.js?v=20261205_compartido"></script>
   <script src="js/vp/drag-interactions.js?v=20261205_bitacora_importacion"></script>
   <script src="js/vp/animation-engine.js?v=20261203_rendimiento"></script>
-  <script src="js/vp/dock-reports.js?v=20261205_seguimiento_unico"></script>
+  <script src="js/vp/dock-reports.js?v=20261206_bitacora_sectores"></script>
   <script src="js/vp/importador-spco.js?v=20261205_seguimiento_unico"></script>
   <script src="js/shared/tracking-backup.js?v=20261205"></script>
   <script src="js/shared/tracking-sync.js?v=20261206_barra_sencilla"></script>

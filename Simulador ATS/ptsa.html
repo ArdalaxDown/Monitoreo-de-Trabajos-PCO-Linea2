@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sistema ATS — Patio Taller Santa Anita (PTSA) | ATS OCIR</title>
-  <link rel="stylesheet" href="css/base.css?v=20261206_barra_sencilla">
+  <link rel="stylesheet" href="css/base.css?v=20261206_bitacora_sectores">
   <link rel="stylesheet" href="css/track-svg.css?v=20261203_rendimiento">
   <link rel="stylesheet" href="css/sprites-animations.css?v=20261206_barra_sencilla">
-  <link rel="stylesheet" href="css/modals-dock.css?v=20261204_bitacora_permiso">
-  <link rel="stylesheet" href="css/ptsa.css?v=20261205_bitacora_importacion">
+  <link rel="stylesheet" href="css/modals-dock.css?v=20261206_bitacora_sectores">
+  <link rel="stylesheet" href="css/ptsa.css?v=20261206_bitacora_sectores">
   <link rel="stylesheet" href="css/tracking-sync.css?v=20261206_contrasena">
 </head>
 <body class="ptsa-body">
@@ -106,40 +106,35 @@
       </button>
       <details class="toolbar-more">
         <summary class="action-btn">Más opciones</summary>
-        <button class="action-btn btn-catenary" id="btn-catenary-panel" title="Gestión de Catenaria 1500V DC en Patio Taller (Zonas A, B y C)">
-          <span id="catenary-icon">⚡</span> <span id="catenary-status-text">Catenaria PTSA: 1500V</span>
-        </button>
+        <div class="toolbar-more-panel">
+          <button class="action-btn btn-catenary" id="btn-catenary-panel" title="Gestión de Catenaria 1500V DC en Patio Taller (Zonas A, B y C)">
+            <span id="catenary-icon">⚡</span> <span id="catenary-status-text">Catenaria PTSA: 1500V</span>
+          </button>
+          <nav id="station-quicknav" class="ptsa-quicknav">
+            <span class="quicknav-title">Sectores PTSA</span>
+            <button class="nav-pill station" data-x="1450" data-y="650">Zona Manual</button>
+            <button class="nav-pill ptsa" data-x="1230" data-y="170">TK1 / TK2</button>
+            <button class="nav-pill ptsa" data-x="1380" data-y="1080">TK3 a TK5</button>
+            <button class="nav-pill ptsa" data-x="1380" data-y="1176">TestTrack</button>
+            <button class="nav-pill station" data-x="2570" data-y="610">Enlaces D1 / D2</button>
+            <button type="button" id="ptsa-orientation" class="nav-pill" aria-pressed="false">Vista vertical</button>
+          </nav>
+
+          <section class="ptsa-energy-strip" aria-label="Estado de catenaria por zona">
+            <button type="button" data-ptsa-energy="A" aria-haspopup="dialog">
+              <span class="ptsa-energy-letter">A</span><span class="ptsa-energy-route">TK1 a TK5 · D1 / D2</span><strong>1500 V</strong>
+            </button>
+            <button type="button" data-ptsa-energy="B" aria-haspopup="dialog">
+              <span class="ptsa-energy-letter">B</span><span class="ptsa-energy-route">Zona Manual</span><strong>1500 V</strong>
+            </button>
+            <button type="button" data-ptsa-energy="C" aria-haspopup="dialog">
+              <span class="ptsa-energy-letter">C</span><span class="ptsa-energy-route">TestTrack</span><strong>1500 V</strong>
+            </button>
+          </section>
+        </div>
       </details>
     </div>
   </nav>
-
-  <div class="ptsa-map-tools">
-  <!-- ==========================================================================
-       2. BARRA DE NAVEGACIÓN RÁPIDA DE VÍAS TK Y SECTORES DE PTSA
-       ========================================================================== -->
-  <nav id="station-quicknav" class="ptsa-quicknav">
-    <span class="quicknav-title">Sectores PTSA</span>
-    <button class="nav-pill station" data-x="1450" data-y="650">Zona Manual</button>
-    <button class="nav-pill ptsa" data-x="1230" data-y="170">TK1 / TK2</button>
-    <button class="nav-pill ptsa" data-x="1380" data-y="1080">TK3 a TK5</button>
-    <button class="nav-pill ptsa" data-x="1380" data-y="1176">TestTrack</button>
-    <button class="nav-pill station" data-x="2570" data-y="610">Enlaces D1 / D2</button>
-    <button type="button" id="ptsa-orientation" class="nav-pill" aria-pressed="false">Vista vertical</button>
-  </nav>
-
-  <section class="ptsa-energy-strip" aria-label="Estado de catenaria por zona">
-    <button type="button" data-ptsa-energy="A" aria-haspopup="dialog">
-      <span class="ptsa-energy-letter">A</span><span class="ptsa-energy-route">TK1 a TK5 · D1 / D2</span><strong>1500 V</strong>
-    </button>
-    <button type="button" data-ptsa-energy="B" aria-haspopup="dialog">
-      <span class="ptsa-energy-letter">B</span><span class="ptsa-energy-route">Zona Manual</span><strong>1500 V</strong>
-    </button>
-    <button type="button" data-ptsa-energy="C" aria-haspopup="dialog">
-      <span class="ptsa-energy-letter">C</span><span class="ptsa-energy-route">TestTrack</span><strong>1500 V</strong>
-    </button>
-  </section>
-
-  </div>
 
   <!-- ==========================================================================
        4. ÁREA DE VISUALIZACIÓN: PLANO VECTORIAL DE PTSA
@@ -470,7 +465,7 @@
       <div class="work-dock-filters">
         <div class="dock-search-box">
           <span>🔍</span>
-          <input type="text" id="dock-search-input" aria-label="Buscar en la bitácora" placeholder="Buscar permiso, responsable u observación">
+          <input type="text" id="dock-search-input" aria-label="Buscar en la bitácora" placeholder="Permiso, responsable u OBS">
         </div>
         <select id="dock-type-filter" aria-label="Filtrar por tipo de trabajo">
           <option value="">Todos los tipos</option>
@@ -481,25 +476,25 @@
     </div>
 
     <div class="dock-content" id="ptsa-dock-content">
-      <table class="work-table" id="work-table">
-        <thead>
-          <tr>
-            <th class="dock-permit">Permiso de trabajo</th>
-            <th class="dock-responsible">Responsable / Unidad</th>
-            <th class="dock-observation">OBS</th>
-            <th class="dock-row-actions">Acciones</th>
-            <th>Tipo</th>
-            <th>Estado</th>
-            <th>Hora Inicio</th>
-            <th>Empresa / Disciplina</th>
-            <th>Vía / TK</th>
-            <th>Sector Cubierto</th>
-            <th>Radio TETRA</th>
-            <th>Personal</th>
-            <th>Hora Salida</th>
+      <table class="work-table" id="work-table" role="table" aria-label="Trabajos registrados">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader" class="dock-permit">Permiso de trabajo</th>
+            <th scope="col" role="columnheader" class="dock-responsible">Responsable / Unidad</th>
+            <th scope="col" role="columnheader" class="dock-observation">OBS</th>
+            <th scope="col" role="columnheader" class="dock-row-actions">Acciones</th>
+            <th scope="col" role="columnheader">Tipo</th>
+            <th scope="col" role="columnheader">Estado</th>
+            <th scope="col" role="columnheader">Hora Inicio</th>
+            <th scope="col" role="columnheader">Empresa / Disciplina</th>
+            <th scope="col" role="columnheader">Vía / TK</th>
+            <th scope="col" role="columnheader">Sector Cubierto</th>
+            <th scope="col" role="columnheader">Radio TETRA</th>
+            <th scope="col" role="columnheader">Personal</th>
+            <th scope="col" role="columnheader">Hora Salida</th>
           </tr>
         </thead>
-        <tbody id="work-table-body">
+        <tbody role="rowgroup" id="work-table-body">
           <!-- Filas generadas dinámicamente -->
         </tbody>
       </table>
@@ -579,12 +574,12 @@
 
   <!-- Script Principal del Simulador PTSA -->
   <script src="js/shared/tracking-session.js?v=20261206_contrasena"></script>
-  <script src="js/shared/branch-work.js?v=20261205_compartido"></script>
+  <script src="js/shared/branch-work.js?v=20261206_bitacora_sectores"></script>
   <script src="js/shared/vp-occupancy.js?v=20261205_importacion_coordinada"></script>
   <script src="js/shared/crew-actions.js?v=20261203_spritecast"></script>
   <script src="js/vp/sprites-catalog.js?v=20261205_carga_atlas"></script>
   <script src="js/ptsa/yard-visuals.js?v=20261205_bitacora_importacion"></script>
-  <script src="js/ptsa/ptsa.js?v=20261205_compartido"></script>
+  <script src="js/ptsa/ptsa.js?v=20261206_bitacora_sectores"></script>
   <script src="js/vp/importador-spco.js?v=20261205_seguimiento_unico"></script>
   <script src="js/shared/tracking-backup.js?v=20261205"></script>
   <script src="js/shared/tracking-sync.js?v=20261206_barra_sencilla"></script>

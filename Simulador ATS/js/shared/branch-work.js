@@ -265,3 +265,13 @@ function mensajeBitacoraVacia(state) {
   if (state.activeTab === 'imported') return 'No hay actividades importadas en espera de inicio.';
   return 'No hay actividades en curso.';
 }
+
+function anexarFilaBitacora(tbody, fila) {
+  const encabezados = tbody.parentElement.tHead.rows[0].cells;
+  fila.setAttribute('role', 'row');
+  Array.from(fila.cells).forEach((celda, indice) => {
+    celda.setAttribute('role', 'cell');
+    celda.dataset.label = encabezados[indice].textContent;
+  });
+  tbody.appendChild(fila);
+}

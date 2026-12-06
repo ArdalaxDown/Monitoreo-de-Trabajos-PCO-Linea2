@@ -1283,7 +1283,7 @@ function renderTablePTSA() {
   }
   
   if (rows.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="13" class="work-dock-empty">${mensajeBitacoraVacia(ptsaState)}</td></tr>`;
+    tbody.innerHTML = `<tr role="row"><td role="cell" colspan="13" class="work-dock-empty">${mensajeBitacoraVacia(ptsaState)}</td></tr>`;
     return;
   }
   
@@ -1382,7 +1382,7 @@ function renderTablePTSA() {
     const inicio = tr.cells[tr.cells.length - 2];
     const estado = inicio.previousElementSibling;
     tr.cells[4].after(estado, inicio);
-    tbody.appendChild(tr);
+    anexarFilaBitacora(tbody, tr);
   });
 }
 

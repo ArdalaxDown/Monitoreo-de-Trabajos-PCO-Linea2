@@ -247,6 +247,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
    3. BANDEJA DE FICHAS TIPO GOOGLE MAPS / PEGMAN
    ========================================================================== */
 #monopoly-toolbar {
+  position: relative;
   height: 56px;
   background: var(--bg-panel);
   border-bottom: 1px solid var(--border-subtle);
@@ -587,14 +588,22 @@ body:is(.vp-page, .ptsa-body) {
 .toolbar-more > summary::marker { content: ''; }
 .toolbar-more > summary::after { content: '▾'; color: var(--text-muted); }
 .toolbar-more[open] > summary::after { content: '▴'; }
-.toolbar-more > button {
+.toolbar-more-panel {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   inset-inline-end: 0;
   inset-block-start: calc(100% + 5px);
-  min-width: max-content;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 24px));
+  max-height: 55dvh;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-panel);
   box-shadow: 0 4px 12px #0008;
 }
+.toolbar-more-panel > .action-btn { width: 100%; justify-content: flex-start; }
 :is(.vp-page, .ptsa-body) :is(#btn-open-spco-import, .modal-footer .btn-primary) {
   background: #b8ebff;
   color: #092236;
@@ -623,6 +632,8 @@ body:is(.vp-page, .ptsa-body) {
   :is(.vp-page, .ptsa-body) #monopoly-toolbar .toolbar-group:first-child { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :is(.vp-page, .ptsa-body) #monopoly-toolbar .toolbar-group:last-child { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   :is(.vp-page, .ptsa-body) #monopoly-toolbar .action-btn { min-width: 0; white-space: normal; padding-inline: 5px; font-size: 11px; }
+  .toolbar-more { position: static; }
+  .toolbar-more-panel { inset-inline: 10px; width: auto; max-width: none; }
   :is(.vp-page, .ptsa-body) #monopoly-toolbar .pegman-text { white-space: normal; }
 }
 
